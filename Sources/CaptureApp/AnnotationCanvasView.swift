@@ -752,6 +752,17 @@ final class AnnotationCanvasView: NSView {
         }
     }
 
+    var selectedColor: NSColor {
+        switch state.annotation(with: state.selectedAnnotationID) {
+        case let text as TextAnnotation: return text.textColor
+        case let arrow as ArrowAnnotation: return arrow.color
+        case let highlight as HighlightAnnotation: return highlight.color
+        case let rectangle as RectangleAnnotation: return rectangle.strokeColor
+        case let ellipse as EllipseAnnotation: return ellipse.strokeColor
+        default: return currentColor
+        }
+    }
+
     var selectedSizePreset: SizePreset? {
         let thickness: CGFloat
         switch state.annotation(with: state.selectedAnnotationID) {

@@ -10,6 +10,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private let state: AnnotationDocumentState
     private let canvasView: AnnotationCanvasView
     private let statusLabel = NSTextField(labelWithString: "Open, paste, or drop an image to start")
+    private weak var colorControl: NSPopUpButton?
     private weak var sizeControl: NSSegmentedControl?
     private var keyMonitor: Any?
     private var sourceURL: URL?
@@ -113,7 +114,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         window.toolbar?.selectedItemIdentifier = NSToolbarItem.Identifier(state.selectedTool.rawValue)
         canvasView.toolSelectionHandler = { [weak self] tool in
             self?.window?.toolbar?.selectedItemIdentifier = NSToolbarItem.Identifier(tool.rawValue)
-            self?.updateSizeControl()
+            self?.updateAttributeControls()
             self?.updateToolButtons()
         }
         updateToolButtons()
@@ -124,11 +125,11 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         canvasView.statusHandler = { [weak self] text in self?.statusLabel.stringValue = text }
         canvasView.droppedFileHandler = { [weak self] url in self?.openDroppedFile(url) ?? false }
         canvasView.droppedImageHandler = { [weak self] image in self?.replaceWithImage(image, sourceURL: nil, message: "Dropped image") ?? false }
-        state.selectionDidChange = { [weak self] in self?.updateSizeControl() }
+        state.selectionDidChange = { [weak self] in self?.updateAttributeControls() }
         state.revisionDidChange = { [weak self] _ in
             self?.agentDocument.didChange()
             self?.updateDocumentPresentation()
-            self?.updateSizeControl()
+            self?.updateAttributeControls()
         }
     }
 
@@ -138,7 +139,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         guard !agentBusy else { throw AgentError("document_busy", "Finish the active text edit, drag or dialog, then inspect again.") }
         let result = try agentDocument.perform(method, arguments)
         canvasView.needsDisplay = true
-        updateDocumentPresentation(); updateSizeControl(); updateToolButtons()
+        updateDocumentPresentation(); updateAttributeControls(); updateToolButtons()
         if !["inspect_document", "preview_document"].contains(method) { statusLabel.stringValue = "Agent: " + method.replacingOccurrences(of: "_", with: " ") }
         return result
     }
@@ -205,7 +206,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
                 if let number = Int(key), let preset = AnnotationCanvasView.SizePreset(rawValue: number - 1) {
                     if !event.isARepeat && self.canvasView.canChangeSize {
                         self.canvasView.applySelectedSize(preset)
-                        self.updateSizeControl()
+                        self.updateAttributeControls()
                     }
                     return nil
                 }
@@ -383,9 +384,8 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         for captureColor in CapturePalette.all {
             popup.addItem(withTitle: captureColor.name)
         }
-        if let index = CapturePalette.all.firstIndex(where: {
-            $0.color.usingColorSpace(.sRGB) == canvasView.currentColor.usingColorSpace(.sRGB)
-        }) { popup.selectItem(at: index) }
+        colorControl = popup
+        updateAttributeControls()
         popup.target = self
         popup.action = #selector(selectColor(_:))
         item.view = popup
@@ -469,7 +469,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             control.setToolTip("\(preset.label) (⌥\(preset.rawValue + 1))", forSegment: preset.rawValue)
         }
         sizeControl = control
-        updateSizeControl()
+        updateAttributeControls()
         item.view = control
         item.minSize = NSSize(width: 142, height: 28)
         item.maxSize = NSSize(width: 152, height: 28)
@@ -524,7 +524,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         canvasView.applySelectedColor(CapturePalette.all[index].color)
     }
 
-    private func updateSizeControl() {
+    private func updateAttributeControls() {
+        let color = canvasView.selectedColor.usingColorSpace(.sRGB)
+        let index = CapturePalette.all.firstIndex { $0.color.usingColorSpace(.sRGB) == color }
+        colorControl?.selectItem(at: index ?? -1)
         sizeControl?.isEnabled = canvasView.canChangeSize
         sizeControl?.needsDisplay = true
         sizeControl?.selectedSegment = canvasView.canChangeSize ? (canvasView.selectedSizePreset?.rawValue ?? -1) : -1
@@ -535,7 +538,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         guard canvasView.canChangeSize, let index,
               let preset = AnnotationCanvasView.SizePreset(rawValue: index) else { return }
         canvasView.applySelectedSize(preset)
-        updateSizeControl()
+        updateAttributeControls()
     }
 
     @objc func undo(_ sender: Any?) {
@@ -766,8 +769,11 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         onWindowClosed?(self)
     }
 
-    func canTerminate() -> Bool {
-        confirmDiscardOrSaveChanges(markDiscardedChanges: false)
+    enum QuitDecision { case proceed, discardAll, cancel }
+
+    func prepareForQuit() -> Bool {
+        canvasView.commitTextEditing()
+        return hasUnsavedChanges
     }
 
     private var hasUnsavedChanges: Bool {
@@ -859,9 +865,13 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         return "\(baseName).\(format.fileExtension)"
     }
 
-    private func confirmDiscardOrSaveChanges(markDiscardedChanges: Bool = true) -> Bool {
+    private func confirmDiscardOrSaveChanges() -> Bool {
+        confirmChanges() == .proceed
+    }
+
+    func confirmChanges(remainingAtQuit: Int? = nil) -> QuitDecision {
         canvasView.commitTextEditing()
-        guard hasUnsavedChanges else { return true }
+        guard hasUnsavedChanges else { return .proceed }
         window?.makeKeyAndOrderFront(nil)
 
         let alert = NSAlert()
@@ -871,17 +881,26 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         alert.addButton(withTitle: "Don't Save")
         alert.addButton(withTitle: "Cancel")
 
+        let canDiscardAll = (remainingAtQuit ?? 0) > 1
+        if canDiscardAll {
+            let discard = alert.addButton(withTitle: "Discard All Unsaved Changes")
+            discard.hasDestructiveAction = true
+            alert.informativeText = "Discard All Unsaved Changes will quit Capture and discard edits in all \(remainingAtQuit ?? 0) remaining unsaved windows."
+        }
+
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            return saveCurrentImage()
+            return saveCurrentImage() ? .proceed : .cancel
         case .alertSecondButtonReturn:
-            if markDiscardedChanges {
+            if remainingAtQuit == nil {
                 savedRevisionID = state.revisionID
                 updateDocumentPresentation()
             }
-            return true
+            return .proceed
+        case NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + 3) where canDiscardAll:
+            return .discardAll
         default:
-            return false
+            return .cancel
         }
     }
 

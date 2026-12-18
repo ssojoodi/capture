@@ -134,8 +134,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        for controller in windowControllers {
-            if !controller.canTerminate() { return .terminateCancel }
+        let pending = windowControllers.filter { $0.prepareForQuit() }
+        for (index, controller) in pending.enumerated() {
+            switch controller.confirmChanges(remainingAtQuit: pending.count - index) {
+            case .proceed: continue
+            case .discardAll: return .terminateNow
+            case .cancel: return .terminateCancel
+            }
         }
         return .terminateNow
     }
