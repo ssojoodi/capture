@@ -87,6 +87,10 @@ Expected goal milestones:
 - Toolbar and keyboard shortcuts should expose common actions without adding inspector complexity.
 - If behavior differs from Skitch, document why in the relevant iteration plan.
 
+## Product demo media
+
+Use `artifacts/` for product demos, videos, motion graphics, and screenshot concepts. Consult the local setup guide at `artifacts/README.md` when available. Keep the entire folder private and excluded from Git, including the guide. Keep source media, compositions, and review exports together in a named project folder there. Copy approved website assets into `web-page/` when preparing them for publication.
+
 ## Release Configuration
 
 - Distribution builds target Apple Silicon (`arm64`) only. Optimize Release binaries for size, preserve matching dSYMs outside the app, and strip the isolated candidate before signing.
