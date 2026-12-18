@@ -564,6 +564,9 @@
         html { scroll-behavior: auto; }
         *, *::before, *::after { transition: none !important; }
       }
+      .shortcut-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 2rem; margin-top: 2rem; }
+      .shortcut-groups dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+      .shortcut-groups dd { margin: 0; white-space: nowrap; }
     </style>
   </head>
   <body>
@@ -577,6 +580,7 @@
         <nav class="nav-links" aria-label="Primary navigation">
           <a href="#tools">Tools</a>
           <a href="#workflow">Workflow</a>
+          <a href="#shortcuts">Shortcuts</a>
           <a href="#agent-control">Agent control</a>
           <a href="release-notes.html">Release notes</a>
           <a class="button button-primary" href="Capture.dmg" download
@@ -813,6 +817,42 @@
               <p>Send the finished image to the clipboard or save it as PNG.</p>
             </article>
           </div>
+        </div>
+      </section>
+
+      <section class="wrap section" id="shortcuts" aria-labelledby="shortcuts-title">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <p>⌘ Command · ⌥ Option · ⇧ Shift</p>
+        <div class="shortcut-groups">
+          <div><h3>Tools</h3><dl>
+            <div><dt>Select</dt><dd><kbd>Esc</kbd></dd></div>
+            <div><dt>Arrow</dt><dd><kbd>⌥ A</kbd></dd></div>
+            <div><dt>Text</dt><dd><kbd>⌥ T</kbd></dd></div>
+            <div><dt>Rectangle</dt><dd><kbd>⌥ R</kbd></dd></div>
+            <div><dt>Ellipse</dt><dd><kbd>⌥ E</kbd></dd></div>
+            <div><dt>Highlight</dt><dd><kbd>⌥ H</kbd></dd></div>
+            <div><dt>Blur</dt><dd><kbd>⌥ B</kbd></dd></div>
+            <div><dt>Crop</dt><dd><kbd>⌥ C</kbd></dd></div>
+          </dl></div>
+          <div><h3>Canvas</h3><dl>
+            <div><dt>Tool size, XS to XL</dt><dd><kbd>⌥ 1–5</kbd></dd></div>
+            <div><dt>Pan in Select</dt><dd><kbd>Space + drag</kbd></dd></div>
+            <div><dt>Magnify a resize handle</dt><dd><kbd>⌘ + drag</kbd></dd></div>
+            <div><dt>Zoom in / out</dt><dd><kbd>⌘ = / ⌘ −</kbd></dd></div>
+            <div><dt>Fit image</dt><dd><kbd>⌘ 0</kbd></dd></div>
+            <div><dt>Undo</dt><dd><kbd>⌘ Z</kbd></dd></div>
+            <div><dt>Redo</dt><dd><kbd>⇧ ⌘ Z</kbd></dd></div>
+          </dl></div>
+          <div><h3>Files and clipboard</h3><dl>
+            <div><dt>New canvas</dt><dd><kbd>⌘ N</kbd></dd></div>
+            <div><dt>Open image</dt><dd><kbd>⌘ O</kbd></dd></div>
+            <div><dt>Paste image</dt><dd><kbd>⇧ ⌘ V</kbd></dd></div>
+            <div><dt>Copy flattened image</dt><dd><kbd>⇧ ⌘ C</kbd></dd></div>
+            <div><dt>Duplicate selection</dt><dd><kbd>⌘ D</kbd></dd></div>
+            <div><dt>Save</dt><dd><kbd>⌘ S</kbd></dd></div>
+            <div><dt>Save as</dt><dd><kbd>⇧ ⌘ S</kbd></dd></div>
+            <div><dt>Export</dt><dd><kbd>⌘ E</kbd></dd></div>
+          </dl></div>
         </div>
       </section>
 

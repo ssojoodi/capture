@@ -405,6 +405,19 @@ enum WindowChecks {
         state.load(image: image)
         canvas.zoomToFit()
         precondition(control.selectedSegment == 2, "New windows start at M")
+        let palette = window.toolbar!.items.first { $0.itemIdentifier.rawValue == "color" }!.view as! NSPopUpButton
+        let defaultColorIndex = palette.indexOfSelectedItem
+        let first = TextAnnotation(bounds: CGRect(x: 20, y: 20, width: 160, height: 60), text: "First",
+                                   textColor: CapturePalette.all[1].color)
+        let second = TextAnnotation(bounds: CGRect(x: 200, y: 20, width: 160, height: 60), text: "Second",
+                                    textColor: CapturePalette.all[2].color)
+        state.addAnnotation(first, select: true)
+        state.addAnnotation(second, select: true)
+        precondition(palette.indexOfSelectedItem == 2)
+        state.selectedAnnotationID = first.id
+        precondition(palette.indexOfSelectedItem == 1)
+        state.load(image: image)
+        precondition(palette.indexOfSelectedItem == defaultColorIndex)
         let sizeItem = window.toolbar!.items.first { $0.itemIdentifier.rawValue == "thickness" }!
         let sizeMenu = sizeItem.menuFormRepresentation!.submenu!
         precondition(sizeMenu.items.map(\.title) == AnnotationCanvasView.SizePreset.allCases.map(\.label))
@@ -615,6 +628,10 @@ enum WindowChecks {
         (second.windowController as! MainWindowController).zoomToFit(nil)
         markEdited(second)
 
+        // A single bulk decision covers both windows. A later quit prompts again.
+        respondToAlerts([NSApplication.ModalResponse(rawValue: 1003)]) {
+            precondition(delegate.applicationShouldTerminate(app) == .terminateNow)
+        }
         respondToAlerts([.alertSecondButtonReturn, .alertThirdButtonReturn]) {
             precondition(delegate.applicationShouldTerminate(app) == .terminateCancel)
         }
