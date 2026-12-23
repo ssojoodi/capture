@@ -1,5 +1,9 @@
 # Capture Project Memory
 
+## Branch workflow
+
+Always create and switch to a new branch before starting a feature or bug fix. Choose a descriptive branch name. If the name is unclear, ask the user. Never implement features or fixes directly on `master`.
+
 ## Product Direction
 
 Capture is a fast, minimal, native macOS image annotation app inspired by Skitch.

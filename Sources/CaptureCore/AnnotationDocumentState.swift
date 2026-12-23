@@ -221,14 +221,12 @@ extension AnnotationDocumentState {
             cropRect = nil
             return
         }
-        let imageBounds = CGRect(origin: .zero, size: imageSize)
-        let clamped = rect.normalized.clamped(to: imageBounds)
+        let clamped = rect.normalized.clamped(to: canvasBounds)
         cropRect = clamped.isNull || clamped.isEmpty ? nil : clamped
     }
 
     public func applyCrop(_ rect: CGRect) {
-        let imageBounds = CGRect(origin: .zero, size: imageSize)
-        let clamped = rect.normalized.clamped(to: imageBounds)
+        let clamped = rect.normalized.clamped(to: canvasBounds)
         guard !clamped.isNull, !clamped.isEmpty else { return }
         guard let croppedImage = ImageRenderer.render(state: self, outputBounds: clamped),
               let croppedCGImage = croppedImage.cgImageForRendering() else { return }
