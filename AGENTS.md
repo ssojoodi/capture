@@ -6,7 +6,7 @@ Always create and switch to a new branch before starting a feature or bug fix. C
 
 ## Product Direction
 
-Capture is a fast, minimal, native macOS image annotation app inspired by Skitch.
+Capture is a native macOS visual communication tool for developers and coding agents. Read [PRODUCT.md](PRODUCT.md) for the product direction. Preserve fast manual annotation and keep agent access local and opt-in.
 
 Persistent product constraints:
 
@@ -15,7 +15,7 @@ Persistent product constraints:
 - Elegant light-mode UI.
 - Fast and minimal over feature-rich.
 - Core workflow: open or paste image, annotate quickly, crop if needed, copy flattened image or export PNG (or JPEG with an image-matched background).
-- No editable project file format unless explicitly planned later.
+- Plan for an open, versioned `.capture` format. Agree on the specification before implementation. Keep the document model and rendering shared across native, CLI and MCP workflows.
 - No screenshot capture feature unless explicitly planned later.
 
 ## Iteration Planning Convention
