@@ -28,7 +28,6 @@ private func runCommand(_ args: [String]) -> Int32 {
         }
         let state = AnnotationDocumentState()
         _ = try EditableDocument.open(input, in: state)
-        try state.checkRenderSize()
         guard let png = state.imageData() else { return fail("Could not render this document.") }
         if !force && FileManager.default.fileExists(atPath: output.path) {
             return fail("Output exists. Use --force to replace it.")
@@ -43,7 +42,7 @@ private func runCommand(_ args: [String]) -> Int32 {
 }
 
 if let verb = CommandLine.arguments.dropFirst().first,
-   !verb.hasPrefix("-") || verb == "--help" {
+   !verb.hasPrefix("-") || (verb.hasPrefix("--") && verb != "--agent-background") {
     exit(runCommand(Array(CommandLine.arguments.dropFirst())))
 }
 

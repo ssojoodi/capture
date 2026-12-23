@@ -18,6 +18,7 @@ reject render "$doc" -o "$tmp/test.png"
 reject render "$doc" -o "$doc/source.png" --force
 reject render "$doc" -o "$tmp/test.jpg"
 reject render "$doc"
+reject --unknown
 "$capture" render "$doc" -o "$tmp/copy.png"
 cmp "$tmp/test.png" "$tmp/copy.png"
 "$capture" render "$doc" -o "$tmp/test.png" --force

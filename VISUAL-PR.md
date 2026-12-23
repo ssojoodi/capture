@@ -20,12 +20,14 @@ capture=/Applications/Capture.app/Contents/MacOS/Capture
 
 ## Example pull request description
 
-> ### Explain the annotation sequence
-> The second marker now points to Arrow. The caption and all three markers follow the same order.
->
-> ![Capture toolbar with steps under Paste, Arrow and Text](toolbar.png)
->
-> To revise the instructions, edit `toolbar.capture` and regenerate `toolbar.png`. Check that the source image stays unchanged when moving a marker.
+```markdown
+### Explain the annotation sequence
+The second marker now points to Arrow. The caption and all three markers follow the same order.
+
+![Capture toolbar with steps under Paste, Arrow and Text](toolbar.png)
+
+To revise the instructions, edit `toolbar.capture` and regenerate `toolbar.png`. Check that the source image stays unchanged when moving a marker.
+```
 
 Link the image from the branch or attach it to the PR. Check that the screenshot and underlying document are safe to share before publishing either.
 

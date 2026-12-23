@@ -23,7 +23,7 @@ This specification, schema and fixtures are available under the [MIT license](..
 
 3. Change the arrow tip by editing only `end`. Commit both files initially and review the JSON diff for later edits.
 
-The [arrow example](examples/arrow.capture) points from outside the left edge to the blue dot on a 176 × 96 image. The [styles example](examples/styles.capture) shows a yellow highlight inside a blue rectangle, a red ellipse around the dot and a white label on a dark background. An empty annotations array is valid.
+The [steps example](examples/steps.capture) places two numbered badges beside the dot. The [arrow example](examples/arrow.capture) points from outside the left edge to the blue dot on a 176 × 96 image. The [styles example](examples/styles.capture) shows a yellow highlight inside a blue rectangle, a red ellipse around the dot and a white label on a dark background. An empty annotations array is valid.
 
 ## Package rules
 

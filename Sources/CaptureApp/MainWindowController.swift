@@ -718,6 +718,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             menuItem.state = canvasView.canChangeSize && canvasView.selectedSizePreset?.rawValue == menuItem.tag ? .on : .off
             return canvasView.canChangeSize
         }
+        if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
         if menuItem.action == #selector(shareImage(_:)) {
             return state.hasImage && shareSession == nil
         }
@@ -953,10 +954,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         case .alertFirstButtonReturn:
             return saveCurrentImage() ? .proceed : .cancel
         case .alertSecondButtonReturn:
-            if remainingAtQuit == nil {
-                savedRevisionID = state.revisionID
-                updateDocumentPresentation()
-            }
+            // Replacement may still fail. Only a successful load or save changes the saved revision.
             return .proceed
         case NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + 3) where canDiscardAll:
             return .discardAll

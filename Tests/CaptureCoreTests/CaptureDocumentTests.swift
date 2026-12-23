@@ -19,6 +19,34 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testOversizedCanvasDoesNotReplaceCurrentDocument() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        let revision = state.revisionID
+        let ids = state.annotations.map(\.id)
+        var large = try CapturePackage(reading: fixture("arrow"))
+        large.document.annotations[0].shape = .arrow(start: .init(x: -32000, y: 0),
+                                                      end: .init(x: 0, y: 0), strokeWidth: 4)
+        let url = try temporaryDirectory().appendingPathComponent("wide.capture")
+        try large.write(to: url)
+        XCTAssertThrowsError(try EditableDocument.open(url, in: state))
+        XCTAssertEqual(state.revisionID, revision)
+        XCTAssertEqual(state.annotations.map(\.id), ids)
+    }
+
+    func testCommittedCropReplacesPackageSource() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        let url = try temporaryDirectory().appendingPathComponent("crop.capture")
+        let file = try EditableDocument.create(url, from: state)
+        state.applyCrop(CGRect(x: 0, y: 0, width: 80, height: 60))
+        try file.save(state)
+        let saved = try CapturePackage(reading: url)
+        XCTAssertEqual(saved.width, 80)
+        XCTAssertEqual(saved.height, 60)
+        XCTAssertTrue(saved.document.annotations.isEmpty)
+    }
+
     func testStepEditingAndPersistence() throws {
         let state = AnnotationDocumentState()
         _ = try EditableDocument.open(fixture("arrow"), in: state)

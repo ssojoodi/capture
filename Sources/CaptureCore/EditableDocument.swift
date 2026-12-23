@@ -29,7 +29,10 @@ public final class EditableDocument {
         guard let image = NSImage(data: package.sourcePNG), let cg = image.cgImageForRendering(),
               cg.width == package.width, cg.height == package.height else { throw EditableError.unsupported }
         let marks = package.document.annotations.map { $0.annotation(height: CGFloat(cg.height)) }
-        state.load(image: NSImage(cgImage: cg, size: CGSize(width: cg.width, height: cg.height)))
+        let size = CGSize(width: cg.width, height: cg.height)
+        let canvas = marks.reduce(CGRect(origin: .zero, size: size)) { $0.union($1.renderedBounds) }
+        try checkSize(canvas.integral.size)
+        state.load(image: NSImage(cgImage: cg, size: size))
         state.annotations = marks
         return EditableDocument(url: url, package: package, original: state.baseCGImage)
     }
@@ -59,14 +62,17 @@ public final class EditableDocument {
     }
 }
 
-extension AnnotationDocumentState {
-    public func checkRenderSize() throws {
-        let size = canvasBounds.size
+extension EditableDocument {
+    fileprivate static func checkSize(_ size: CGSize) throws {
         guard size.width > 0, size.height > 0, size.width <= 16384, size.height <= 16384,
               size.width * size.height <= 32_000_000 else { throw EditableError.size }
     }
 
+}
+
+extension AnnotationDocumentState {
     fileprivate func package(reusing bytes: Data? = nil) throws -> CapturePackage {
+        try EditableDocument.checkSize(canvasBounds.size)
         guard let baseCGImage else { throw EditableError.unsupported }
         let marks = try annotations.map { try CaptureDocument.Mark($0, height: imageSize.height) }
         return try CapturePackage(document: .init(annotations: marks), sourcePNG: bytes ?? baseCGImage.packagePNG())
