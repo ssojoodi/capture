@@ -42,6 +42,9 @@ extension WindowChecks {
         let first = try! run("add_annotation", ["kind": "rectangle", "properties": ["bounds": box, "color": "#FF0000", "strokeWidth": 4]])
         let id = first["annotationID"] as! String
         precondition(state.annotations[0].bounds.minY == 250 && state.canvasBounds.minX < 0)
+        _ = try! run("crop_document", ["bounds": box])
+        precondition(state.imageSize == CGSize(width: 130, height: 70))
+        _ = try! run("undo")
         let oldRevision = document.revision
         _ = try! run("update_annotation", ["annotationID": id, "properties": ["color": "#00FF00", "bounds": ["x": 15, "y": 30, "width": 90, "height": 40]]])
         let afterUpdate = document.revision
