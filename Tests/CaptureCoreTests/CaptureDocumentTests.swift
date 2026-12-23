@@ -19,6 +19,28 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testNativeSaveAndReopen() throws {
+        let root = try temporaryDirectory()
+        for name in ["arrow", "styles"] {
+            let state = AnnotationDocumentState()
+            _ = try EditableDocument.open(fixture(name), in: state)
+            let url = root.appendingPathComponent(name + ".capture")
+            let file = try EditableDocument.create(url, from: state)
+            let reopened = AnnotationDocumentState()
+            let other = try EditableDocument.open(url, in: reopened)
+            XCTAssertEqual(state.annotations.map(\.id), reopened.annotations.map(\.id))
+            XCTAssertEqual(state.imageData(), reopened.imageData())
+            let png = try CapturePackage(reading: url).sourcePNG
+            state.annotations[0].moveBy(dx: 5, dy: -1)
+            try file.save(state)
+            XCTAssertThrowsError(try other.save(reopened))
+            try file.save(state)
+            XCTAssertEqual(try CapturePackage(reading: url).sourcePNG, png)
+            _ = try EditableDocument.open(url, in: reopened)
+            XCTAssertEqual(state.annotations[0].bounds, reopened.annotations[0].bounds)
+        }
+    }
+
     func testV1FixturesPreserveEveryMarkImageAndOrder() throws {
         let root = try temporaryDirectory()
         for name in ["arrow", "styles"] {

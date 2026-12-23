@@ -14,6 +14,8 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private weak var sizeControl: NSSegmentedControl?
     private var keyMonitor: Any?
     private var sourceURL: URL?
+    private var editable: EditableDocument?
+    private static let packageType = UTType(exportedAs: "com.sojoodi.capture.document", conformingTo: .package)
     private var sourceFormat: RasterImageFormat?
     private var savedRevisionID: UUID?
     private weak var shareSession: PNGShareSession?
@@ -565,11 +567,11 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
 
     @objc func openImage(_ sender: Any?) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.jpeg, .png, .tiff, .bmp, .gif]
+        panel.allowedContentTypes = [.jpeg, .png, .tiff, .bmp, .gif, Self.packageType]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        if panel.runModal() == .OK, let url = panel.url, let image = NSImage(contentsOf: url) {
-            _ = replaceWithImage(image, sourceURL: url, message: "Opened \(url.lastPathComponent)")
+        if panel.runModal() == .OK, let url = panel.url {
+            _ = openDroppedFile(url)
         }
     }
 
@@ -786,7 +788,53 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         return true
     }
 
-    private func openDroppedFile(_ url: URL) -> Bool {
+    @objc func saveEditable(_ sender: Any?) {
+        _ = saveEditableAs()
+    }
+
+    private func saveEditableAs() -> Bool {
+        canvasView.commitTextEditing()
+        guard state.hasImage else { return false }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [Self.packageType]
+        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? "annotation") + ".capture"
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        return writeEditable(to: url)
+    }
+
+    func writeEditable(to url: URL) -> Bool {
+        do {
+            if let editable, editable.url.standardizedFileURL == url.standardizedFileURL {
+                try editable.save(state)
+            } else {
+                editable = try EditableDocument.create(url, from: state)
+            }
+            sourceURL = url
+            sourceFormat = nil
+            savedRevisionID = state.revisionID
+            updateDocumentPresentation()
+            statusLabel.stringValue = "Saved \(url.lastPathComponent)"
+            return true
+        } catch {
+            presentSaveError("Could not save editable document. \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    func openDroppedFile(_ url: URL) -> Bool {
+        if url.pathExtension == "capture" {
+            guard confirmDiscardOrSaveChanges() else { return false }
+            do {
+                editable = try EditableDocument.open(url, in: state)
+                sourceURL = url
+                sourceFormat = nil
+                finishLoading("Opened \(url.lastPathComponent)")
+                return true
+            } catch {
+                presentSaveError("Could not open \(url.lastPathComponent). \(error.localizedDescription)")
+                return false
+            }
+        }
         guard let image = NSImage(contentsOf: url) else {
             statusLabel.stringValue = "Could not open \(url.lastPathComponent)"
             return false
@@ -797,7 +845,12 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func load(image: NSImage, sourceURL: URL?, message: String) {
         self.sourceURL = sourceURL
         sourceFormat = sourceURL.flatMap(RasterImageFormat.init(url:))
+        editable = nil
         state.load(image: image)
+        finishLoading(message)
+    }
+
+    private func finishLoading(_ message: String) {
         savedRevisionID = state.revisionID
         canvasView.toolDidChange()
         canvasView.zoomToFit()
@@ -812,6 +865,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             statusLabel.stringValue = "Nothing to save"
             return false
         }
+        if let editable { return !hasUnsavedChanges || writeEditable(to: editable.url) }
         guard let sourceURL, let sourceFormat else {
             return saveAsCurrentImage()
         }
@@ -823,6 +877,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func saveAsCurrentImage() -> Bool {
+        if editable != nil { return saveEditableAs() }
         canvasView.commitTextEditing()
         guard state.hasImage else {
             statusLabel.stringValue = "Nothing to save"

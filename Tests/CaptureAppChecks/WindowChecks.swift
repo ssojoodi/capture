@@ -61,6 +61,27 @@ enum WindowChecks {
         precondition(remaining.isEmpty, "Expected all unsaved-change prompts")
     }
 
+    static func runEditableChecks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("example.capture")
+        let state = AnnotationDocumentState()
+        let controller = MainWindowController(toolDefaults: freshToolDefaults(), state: state)
+        controller.showWindow(nil)
+        let fixture = URL(fileURLWithPath: "Format/examples/styles.capture")
+        precondition(controller.openDroppedFile(fixture))
+        precondition(controller.writeEditable(to: url))
+        let id = state.annotations[0].id
+        state.selectedAnnotationID = id
+        state.deleteSelectedAnnotation()
+        controller.save(nil)
+        precondition(controller.openDroppedFile(url))
+        precondition(state.annotations.count == 3 && state.annotation(with: id) == nil)
+        controller.close()
+        print("PASS: native editable open, save copy, edit, save and reopen")
+    }
+
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
@@ -90,6 +111,7 @@ enum WindowChecks {
                 runCenteredRenderingChecks()
                 runTextClickAwayChecks()
                 runTextBackgroundChecks()
+                try! runEditableChecks()
                 if ProcessInfo.processInfo.environment["CAPTURE_RELEASE_SCREENSHOT"] == "1" {
                     captureReleasePreview()
                 }

@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             self.agentStatus = self.agentEnabled ? "Agent connections: \(count)" : "Agent control off"
         }
         if agentEnabled { startAgentServer() }
-        newDocument(nil)
+        if windowControllers.isEmpty { newDocument(nil) }
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -109,6 +109,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         catch { return AgentError("operation_failed", error.localizedDescription).response }
     }
     func applicationWillTerminate(_ notification: Notification) { agentServer.stop() }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.pathExtension == "capture" {
+            newDocument(nil)
+            _ = windowControllers.last?.openDroppedFile(url)
+        }
+    }
 
     @objc func newDocument(_ sender: Any?) {
         let previousWindow = NSApp.keyWindow ?? windowControllers.last?.window
