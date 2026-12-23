@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 capture=.build/DerivedData/Build/Products/Debug/Capture.app/Contents/MacOS/Capture
 tmp=$(mktemp -d)
+export LLVM_PROFILE_FILE="$tmp/cli.profraw"
 trap 'rm -rf "$tmp"' EXIT
 cp -R Format/examples/styles.capture "$tmp/source.capture"
 doc="$tmp/source.capture"

@@ -1,6 +1,6 @@
 # Capture agent control
 
-Capture exposes local MCP tools for editing images in its visible macOS windows. Changes use the same rendering and undo history as manual edits. The server does not interpret natural-language instructions; the connected agent chooses tools and coordinates.
+Capture exposes local MCP tools for editing images in macOS windows and windowless sessions. Changes use the same rendering and undo history as manual edits. The server does not interpret natural-language instructions; the connected agent chooses tools and coordinates.
 
 ## Connect
 
@@ -22,15 +22,25 @@ The Capture menu shows the number of agent connections. The affected document's 
 4. Use the new revision returned after each edit. Inspect again if Capture reports `stale_revision`.
 5. Export the result, or leave the document open for manual editing.
 
-A document ID lasts until its window closes. Commands never implicitly follow the frontmost window. Revisions change for both user and agent edits, including undo and redo. A live text edit, drag, or dialog produces `document_busy`; finish the interaction and inspect again. Agent commands do not commit or cancel that interaction.
+A visible document ID lasts until its window closes. Windowless IDs last until explicitly closed, agent control is disabled or the app quits. Commands never implicitly follow the frontmost window. Revisions change for both user and agent edits, including undo and redo. A live text edit, drag, or dialog produces `document_busy`; finish the interaction and inspect again. Agent commands do not commit or cancel that interaction.
 
 Each editing command is one undo step. Undo and redo apply to the shared document history, including manual edits. They are not limited to an individual agent's actions. The server serializes requests, including requests from multiple clients. After a connection error, inspect before retrying: the previous edit may have completed even if its response was lost. The helper never automatically repeats an edit.
+
+## Windowless editing
+
+Enable agent control in Capture first. When started by the helper with permission enabled, the app runs without an initial editor. Use `create_document` for an image or `open_document` for an existing package. Use the same annotation, inspection, undo and export commands as for visible documents. The `windowless` flag identifies sessions in results. Up to 16 sessions can be open at once. Connected clients share access.
+
+Supply an absolute unused path ending in `.capture` on first save or to create a copy. Omit the path to update the current package. Use the latest returned revision after each edit and save. If another writer changed the package, `stale_file` means you must reopen it or save separately. Save before closing, disabling agent access or quitting. Disconnecting alone leaves sessions open. Save and close tools only target windowless sessions.
 
 ## Tools
 
 | Tool | Required arguments | Result or effect |
 | --- | --- | --- |
 | `list_documents` | None | IDs, titles, revisions, dimensions, busy state and undo/redo availability |
+| `create_document` | `path` | Start a windowless session from an absolute local image path |
+| `open_document` | `path` | Reopen a local .capture package without a window |
+| `save_document` | `documentID`, `revision`, optional `path` | Save a session to a new package or update the current one |
+| `close_document` | `documentID`, `revision` | Discard the session, including unsaved changes |
 | `open_image` | `path` | Decode a local image into a new visible document |
 | `inspect_document` | `documentID` | Document state and annotation IDs/properties |
 | `preview_document` | `documentID` | PNG plus revision and coordinate mapping |

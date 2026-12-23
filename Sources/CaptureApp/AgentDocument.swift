@@ -5,7 +5,7 @@ import CaptureCore
 import CaptureAutomation
 #endif
 
-/// The adapter is owned by one window, and all calls execute on the app main thread.
+/// One live editor or windowless session. All calls execute on the app main thread.
 final class AgentDocument {
     let id = UUID().uuidString
     private(set) var revision = UUID().uuidString
@@ -14,6 +14,23 @@ final class AgentDocument {
     init(state: AnnotationDocumentState, pasteboard: NSPasteboard = .general) {
         self.state = state; self.pasteboard = pasteboard
     }
+    private var file: EditableDocument?
+    private var windowless = false
+
+    static func windowless(path: String, package: Bool) throws -> AgentDocument {
+        let state = AnnotationDocumentState()
+        let session = AgentDocument(state: state)
+        session.windowless = true
+        if package {
+            session.file = try EditableDocument.open(fileURL(path), in: state)
+        } else {
+            state.load(image: try image(at: path))
+        }
+        try checkSize(state.canvasBounds.size)
+        state.revisionDidChange = { [weak session] _ in session?.didChange() }
+        return session
+    }
+
     func didChange() { revision = UUID().uuidString }
     static let pixelLimit: CGFloat = 32_000_000
     static func checkSize(_ size: CGSize) throws {
@@ -42,7 +59,7 @@ final class AgentDocument {
         return URL(fileURLWithPath: path).standardizedFileURL
     }
     func summary(busy: Bool) -> [String: Any] {
-        ["documentID": id, "revision": revision, "busy": busy, "hasImage": state.hasImage,
+        ["documentID": id, "revision": revision, "windowless": windowless, "busy": busy, "hasImage": state.hasImage,
          "imageSize": ["width": state.imageSize.width, "height": state.imageSize.height],
          "canvasBounds": rectJSON(state.canvasBounds), "canUndo": state.canUndo, "canRedo": state.canRedo]
     }
@@ -57,6 +74,25 @@ final class AgentDocument {
             guard args["revision"] as? String == revision else { throw AgentError("stale_revision", "Document changed. Inspect it again before retrying.") }
         }
         switch method {
+        case "close_document" where windowless:
+            return ["closed": id]
+        case "save_document" where windowless:
+            if let path = args["path"] as? String {
+                let target = try Self.fileURL(path)
+                guard !FileManager.default.fileExists(atPath: target.path) else {
+                    throw AgentError("file_exists", "Choose an unused path or omit path to update the original.")
+                }
+                file = try EditableDocument.create(target, from: state)
+            } else if let file {
+                do { try file.save(state) }
+                catch EditableError.changed { throw AgentError("stale_file", "Reopen the changed document or save a copy.") }
+            } else {
+                throw AgentError("invalid_path", "Supply a .capture path on first save.")
+            }
+            didChange()
+            var saved = summary(busy: false)
+            saved["path"] = file?.url.path
+            return saved
         case "inspect_document": return inspect()
         case "preview_document": return try preview()
         case "add_annotation", "update_annotation":
@@ -97,6 +133,9 @@ final class AgentDocument {
             var url: URL?; var format: RasterImageFormat = .png
             if method == "export_image" {
                 url = try Self.fileURL(args["path"] as! String)
+                guard url!.deletingLastPathComponent().resolvingSymlinksInPath().pathExtension != "capture" else {
+                    throw AgentError("invalid_path", "Export outside a document package.")
+                }
                 switch url!.pathExtension.lowercased() {
                 case "png": break
                 case "jpg", "jpeg": format = .jpeg

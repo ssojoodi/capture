@@ -26,6 +26,7 @@ actor AppConnection {
                         }) { return }
                         let configuration = NSWorkspace.OpenConfiguration()
                         configuration.activates = false
+                        configuration.arguments = ["--agent-background"]
                         let app = try await workspace.openApplication(at: appURL, configuration: configuration)
                         // Wait for the listener, not Launch Services' cached launch-completion flag.
                         // These probes send no commands, so edits can never be replayed.
@@ -80,7 +81,7 @@ struct CaptureMCP {
                     let name = definition["name"] as! String
                     let readOnly = ["list_documents", "inspect_document", "preview_document"].contains(name)
                     return Tool(name: name, description: (definition["description"] as! String), inputSchema: schema,
-                        annotations: .init(readOnlyHint: readOnly, destructiveHint: !readOnly && !["open_image", "add_annotation"].contains(name),
+                        annotations: .init(readOnlyHint: readOnly, destructiveHint: !readOnly && !["open_image", "add_annotation", "create_document", "open_document"].contains(name),
                                            idempotentHint: readOnly, openWorldHint: false))
                 }
                 return .init(tools: tools)

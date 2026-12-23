@@ -17,6 +17,10 @@ public enum AgentTools {
         }
         return [
             tool("list_documents", "List open documents, IDs, revisions and busy state. Agent control must be enabled.", [:], []),
+            tool("create_document", "Start a windowless editable document from an absolute local image path. Use save_document to persist.", ["path": string], ["path"]),
+            tool("open_document", "Open a local .capture package without a window.", ["path": string], ["path"]),
+            tool("save_document", "Save a windowless document. Supply an absolute unused .capture path on first save or for a copy. Omit path to update the original if unchanged.", revision.merging(["path": string]) { _, v in v }, ["documentID", "revision"]),
+            tool("close_document", "Discard a windowless session. Save changes first. Cannot close GUI windows.", revision, ["documentID", "revision"]),
             tool("open_image", "Open an absolute local image path in a new visible document. Does not replace existing documents.", ["path": string], ["path"]),
             tool("inspect_document", "Get annotation IDs/properties, dimensions and revision. Coordinates are pixels from original image top-left, positive Y down; annotations may extend outside the image.", doc, ["documentID"]),
             tool("preview_document", "Get flattened PNG (max1600 pixels, no upscaling), revision and coordinate mapping. Inspect before editing; a crop flattens and resets the image origin.", doc, ["documentID"]),
