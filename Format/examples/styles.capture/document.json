@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "annotations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "highlight",
+      "points": [{"x": 20, "y": 20}, {"x": 54, "y": 21}, {"x": 82, "y": 19}],
+      "color": "#FFDC00FF",
+      "strokeWidth": 16
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "type": "rectangle",
+      "bounds": {"x": 8, "y": 8, "width": 88, "height": 32},
+      "color": "#2867DFFF",
+      "strokeWidth": 2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "type": "ellipse",
+      "bounds": {"x": 122, "y": 32, "width": 32, "height": 32},
+      "color": "#DF254FFF",
+      "strokeWidth": 3
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "text",
+      "bounds": {"x": 12, "y": 56, "width": 90, "height": 28},
+      "text": "Run →",
+      "fontSize": 16,
+      "color": "#FFFFFFFF",
+      "background": "#182C4ECC"
+    }
+  ]
+}

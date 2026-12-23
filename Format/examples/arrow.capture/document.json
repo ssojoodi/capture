@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "annotations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "arrow",
+      "start": {"x": -12, "y": 12.5},
+      "end": {"x": 130, "y": 48},
+      "color": "#DF254FFF",
+      "strokeWidth": 4
+    }
+  ]
+}

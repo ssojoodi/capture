@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Capture document v1",
+  "type": "object",
+  "required": [
+    "version",
+    "annotations"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "annotations": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/arrow"
+          },
+          {
+            "$ref": "#/$defs/rectangle"
+          },
+          {
+            "$ref": "#/$defs/ellipse"
+          },
+          {
+            "$ref": "#/$defs/highlight"
+          },
+          {
+            "$ref": "#/$defs/text"
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "point": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -32768,
+          "maximum": 32768
+        },
+        "y": {
+          "type": "number",
+          "minimum": -32768,
+          "maximum": 32768
+        }
+      },
+      "additionalProperties": false
+    },
+    "bounds": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -32768,
+          "maximum": 32768
+        },
+        "y": {
+          "type": "number",
+          "minimum": -32768,
+          "maximum": 32768
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 32768
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 32768
+        }
+      },
+      "additionalProperties": false
+    },
+    "color": {
+      "type": "string",
+      "minLength": 9,
+      "maxLength": 9,
+      "pattern": "^#[a-fA-F0-9]{8}$"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+    },
+    "arrow": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "color",
+        "start",
+        "end",
+        "strokeWidth"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "arrow"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "start": {
+          "$ref": "#/$defs/point"
+        },
+        "end": {
+          "$ref": "#/$defs/point"
+        },
+        "strokeWidth": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        }
+      },
+      "additionalProperties": false
+    },
+    "rectangle": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "color",
+        "bounds",
+        "strokeWidth"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "rectangle"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "bounds": {
+          "$ref": "#/$defs/bounds"
+        },
+        "strokeWidth": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        }
+      },
+      "additionalProperties": false
+    },
+    "ellipse": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "color",
+        "bounds",
+        "strokeWidth"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "ellipse"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "bounds": {
+          "$ref": "#/$defs/bounds"
+        },
+        "strokeWidth": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        }
+      },
+      "additionalProperties": false
+    },
+    "highlight": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "color",
+        "points",
+        "strokeWidth"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "highlight"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2,
+          "maxItems": 65536
+        },
+        "strokeWidth": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        }
+      },
+      "additionalProperties": false
+    },
+    "text": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "color",
+        "bounds",
+        "text",
+        "fontSize",
+        "background"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "const": "text"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "bounds": {
+          "$ref": "#/$defs/bounds"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "fontSize": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "background": {
+          "$ref": "#/$defs/color"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
