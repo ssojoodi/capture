@@ -133,6 +133,8 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         # A second connection must see the same documents and fresh state.
         other = Client()
         listed, _ = other.tool('list_documents'); assert doc in [d['documentID'] for d in listed['documents']]
+        from visual_pr import verify_handoff
+        verify_handoff(client, control, folder, Path(helper_path).parents[1] / 'MacOS' / 'Capture')
         control('toggle')
         client.tool('list_documents', error='connection_unavailable')
         client.tool('list_documents', error='connection_unavailable')

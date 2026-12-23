@@ -707,9 +707,13 @@ final class AnnotationCanvasView: NSView {
         return ViewportTransform(zoom: zoom, imageOrigin: imageOrigin).imagePoint(forViewPoint: local)
     }
 
+    func viewPoint(forImagePoint point: CGPoint) -> CGPoint {
+        ViewportTransform(zoom: zoom, imageOrigin: imageOrigin).viewPoint(forImagePoint: point)
+    }
+
     private func viewRect(forImageRect imageRect: CGRect) -> CGRect {
         let normalized = imageRect.normalized
-        let origin = ViewportTransform(zoom: zoom, imageOrigin: imageOrigin).viewPoint(forImagePoint: normalized.origin)
+        let origin = viewPoint(forImagePoint: normalized.origin)
         return CGRect(x: origin.x, y: origin.y, width: normalized.width * zoom, height: normalized.height * zoom)
     }
 

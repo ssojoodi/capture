@@ -29,4 +29,4 @@ Then try maintaining a real documentation page across a UI change. Explore repla
 
 ## Today
 
-Capture edits images in native macOS windows, copies or exports flattened images and offers [MCP control](MCP.md) of live documents. Persistent documents and the CLI above are planned. Capture does not take screenshots.
+The development build supports [editable documents and CLI rendering](README.md#editable-documents-and-headless-export), numbered steps and [MCP control](MCP.md) of visible and windowless sessions. See the [visual PR walkthrough](VISUAL-PR.md). Capture does not take screenshots.
