@@ -8,6 +8,8 @@
 /* Begin PBXBuildFile section */
 		A00100100100100100100101 /* Tool.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100101 /* Tool.swift */; };
 		A00100100100100100100102 /* Geometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100102 /* Geometry.swift */; };
+		A001001001001001001001E1 /* CaptureDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = A002001001001001001001E1 /* CaptureDocument.swift */; };
+		A001001001001001001001E2 /* CapturePackage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A002001001001001001001E2 /* CapturePackage.swift */; };
 		A00100100100100100100103 /* Annotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100103 /* Annotation.swift */; };
 		A00100100100100100100104 /* AnnotationDocumentState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100104 /* AnnotationDocumentState.swift */; };
 		A00100100100100100100105 /* ImageRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100105 /* ImageRenderer.swift */; };
@@ -22,6 +24,7 @@
 		A0010010010010010010010B /* AnnotationCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020010010010010010010B /* AnnotationCanvasView.swift */; };
 		A00100100100100100100112 /* TextAnnotationEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100112 /* TextAnnotationEditorView.swift */; };
 		A00100100100100100100111 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100111 /* Assets.xcassets */; };
+		A001001001001001001001E3 /* CaptureDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A002001001001001001001E3 /* CaptureDocumentTests.swift */; };
 		A0010010010010010010010C /* AnnotationCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020010010010010010010C /* AnnotationCoreTests.swift */; };
 		A0010010010010010010010D /* CaptureCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A00200100100100100100106 /* CaptureCore.framework */; };
 		A00100100100100100100113 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200100100100100100113 /* AppDelegate.swift */; };
@@ -45,6 +48,8 @@
         A00200100100100100100114 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>"; };
 		A00200100100100100100101 /* Tool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tool.swift; sourceTree = "<group>"; };
 		A00200100100100100100102 /* Geometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Geometry.swift; sourceTree = "<group>"; };
+		A002001001001001001001E1 /* CaptureDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureDocument.swift; sourceTree = "<group>"; };
+		A002001001001001001001E2 /* CapturePackage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapturePackage.swift; sourceTree = "<group>"; };
 		A00200100100100100100103 /* Annotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Annotation.swift; sourceTree = "<group>"; };
 		A00200100100100100100104 /* AnnotationDocumentState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationDocumentState.swift; sourceTree = "<group>"; };
 		A00200100100100100100105 /* ImageRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageRenderer.swift; sourceTree = "<group>"; };
@@ -59,6 +64,7 @@
 		A0020010010010010010010B /* AnnotationCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationCanvasView.swift; sourceTree = "<group>"; };
 		A00200100100100100100112 /* TextAnnotationEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextAnnotationEditorView.swift; sourceTree = "<group>"; };
 		A00200100100100100100111 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A002001001001001001001E3 /* CaptureDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureDocumentTests.swift; sourceTree = "<group>"; };
 		A0020010010010010010010C /* AnnotationCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationCoreTests.swift; sourceTree = "<group>"; };
 		A0020010010010010010010D /* CaptureCoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaptureCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00200100100100100100113 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -80,9 +86,9 @@
 /* Begin PBXGroup section */
 		A00800100100100100100101 = {isa = PBXGroup; children = (A0020010010010010010011A, A0020010010010010010011B, A00200100100100100100119, A00200100100100100100118, A00200100100100100100114 /* Version.xcconfig */, A00200100100100100100116 /* Updates.xcconfig */, A00200100100100100100117 /* Info.plist */, A00800100100100100100102 /* Sources */, A00800100100100100100105 /* Tests */, A00800100100100100100106 /* Products */, ); sourceTree = "<group>"; };
 		A00800100100100100100102 /* Sources */ = {isa = PBXGroup; children = (A00800100100100100100103 /* CaptureCore */, A00800100100100100100104 /* CaptureApp */, ); path = Sources; sourceTree = "<group>"; };
-		A00800100100100100100103 /* CaptureCore */ = {isa = PBXGroup; children = (A00200100100100100100101 /* Tool.swift */, A00200100100100100100102 /* Geometry.swift */, A0020010010010010010010E /* CapturePalette.swift */, A0020010010010010010010F /* SelectionGeometry.swift */, A00200100100100100100110 /* BlurRenderer.swift */, A00200100100100100100103 /* Annotation.swift */, A00200100100100100100104 /* AnnotationDocumentState.swift */, A00200100100100100100105 /* ImageRenderer.swift */, ); path = CaptureCore; sourceTree = "<group>"; };
+		A00800100100100100100103 /* CaptureCore */ = {isa = PBXGroup; children = (A00200100100100100100101 /* Tool.swift */, A00200100100100100100102 /* Geometry.swift */, A0020010010010010010010E /* CapturePalette.swift */, A0020010010010010010010F /* SelectionGeometry.swift */, A00200100100100100100110 /* BlurRenderer.swift */, A00200100100100100100103 /* Annotation.swift */, A002001001001001001001E2 /* CapturePackage.swift */, A002001001001001001001E1 /* CaptureDocument.swift */, A00200100100100100100104 /* AnnotationDocumentState.swift */, A00200100100100100100105 /* ImageRenderer.swift */, ); path = CaptureCore; sourceTree = "<group>"; };
 		A00800100100100100100104 /* CaptureApp */ = {isa = PBXGroup; children = (A00200100100100100100113 /* AppDelegate.swift */, A00200100100100100100108 /* main.swift */, A00200100100100100100109 /* AppMenu.swift */, A00200100100100100100115 /* UpdateController.swift */, A0020010010010010010010A /* MainWindowController.swift */, A0020010010010010010010B /* AnnotationCanvasView.swift */, A00200100100100100100112 /* TextAnnotationEditorView.swift */, A00200100100100100100111 /* Assets.xcassets */, ); path = CaptureApp; sourceTree = "<group>"; };
-		A00800100100100100100105 /* Tests */ = {isa = PBXGroup; children = (A0020010010010010010010C /* AnnotationCoreTests.swift */, ); path = Tests/CaptureCoreTests; sourceTree = "<group>"; };
+		A00800100100100100100105 /* Tests */ = {isa = PBXGroup; children = (A0020010010010010010010C /* AnnotationCoreTests.swift */, A002001001001001001001E3 /* CaptureDocumentTests.swift */, ); path = Tests/CaptureCoreTests; sourceTree = "<group>"; };
 		A00800100100100100100106 /* Products */ = {isa = PBXGroup; children = (A00200100100100100100106 /* CaptureCore.framework */, A00200100100100100100107 /* Capture.app */, A0020010010010010010010D /* CaptureCoreTests.xctest */, ); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
@@ -105,9 +111,9 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A01000100100100100100101 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00100100100100100100101 /* Tool.swift in Sources */, A00100100100100100100102 /* Geometry.swift in Sources */, A0010010010010010010010E /* CapturePalette.swift in Sources */, A0010010010010010010010F /* SelectionGeometry.swift in Sources */, A00100100100100100100110 /* BlurRenderer.swift in Sources */, A00100100100100100100103 /* Annotation.swift in Sources */, A00100100100100100100104 /* AnnotationDocumentState.swift in Sources */, A00100100100100100100105 /* ImageRenderer.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		A01000100100100100100101 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00100100100100100100101 /* Tool.swift in Sources */, A00100100100100100100102 /* Geometry.swift in Sources */, A0010010010010010010010E /* CapturePalette.swift in Sources */, A0010010010010010010010F /* SelectionGeometry.swift in Sources */, A00100100100100100100110 /* BlurRenderer.swift in Sources */, A00100100100100100100103 /* Annotation.swift in Sources */, A001001001001001001001E2 /* CapturePackage.swift in Sources */, A001001001001001001001E1 /* CaptureDocument.swift in Sources */, A00100100100100100100104 /* AnnotationDocumentState.swift in Sources */, A00100100100100100100105 /* ImageRenderer.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 		A01000100100100100100102 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00100100100100100100119, A0010010010010010010011A, A0010010010010010010011B, A00100100100100100100118, A00100100100100100100113 /* AppDelegate.swift in Sources */, A00100100100100100100108 /* main.swift in Sources */, A00100100100100100100109 /* AppMenu.swift in Sources */, A00100100100100100100115 /* UpdateController.swift in Sources */, A0010010010010010010010A /* MainWindowController.swift in Sources */, A0010010010010010010010B /* AnnotationCanvasView.swift in Sources */, A00100100100100100100112 /* TextAnnotationEditorView.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
-		A01000100100100100100103 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A0010010010010010010010C /* AnnotationCoreTests.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		A01000100100100100100103 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A0010010010010010010010C /* AnnotationCoreTests.swift in Sources */, A001001001001001001001E3 /* CaptureDocumentTests.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */

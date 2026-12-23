@@ -1,0 +1,137 @@
+import Foundation
+import XCTest
+import CaptureCore
+
+final class CaptureDocumentTests: XCTestCase {
+    private var format: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Format")
+    }
+
+    private func fixture(_ name: String) -> URL {
+        format.appendingPathComponent("examples/\(name).capture")
+    }
+
+    private func temporaryDirectory() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        addTeardownBlock { try FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    func testV1FixturesPreserveEveryMarkImageAndOrder() throws {
+        let root = try temporaryDirectory()
+        for name in ["arrow", "styles"] {
+            let package = try CapturePackage(reading: fixture(name))
+            XCTAssertEqual(package.width, 176)
+            XCTAssertEqual(package.height, 96)
+            XCTAssertEqual(package.document.annotations.count, name == "arrow" ? 1 : 4)
+            let destination = root.appendingPathComponent("\(name).capture")
+            try package.write(to: destination)
+            let copy = try CapturePackage(reading: destination)
+            XCTAssertEqual(package, copy)
+            XCTAssertEqual(try package.document.json(), try copy.document.json())
+            XCTAssertEqual(try Data(contentsOf: destination.appendingPathComponent("source.png")), package.sourcePNG)
+        }
+    }
+
+    func testMoveArrowWithoutChangingSourceOrReplacingOriginal() throws {
+        let root = try temporaryDirectory()
+        let original = try CapturePackage(reading: fixture("arrow"))
+        var moved = original
+        let mark = moved.document.annotations[0]
+        XCTAssertEqual(mark.shape, .arrow(start: .init(x: -12, y: 12.5), end: .init(x: 130, y: 48), strokeWidth: 4))
+        moved.document.annotations[0].shape = .arrow(start: .init(x: -12, y: 12.5),
+                                                      end: .init(x: 138, y: 48), strokeWidth: 4)
+        let url = root.appendingPathComponent("moved.capture")
+        try moved.write(to: url)
+        XCTAssertThrowsError(try original.write(to: url))
+        let saved = try CapturePackage(reading: url)
+        XCTAssertEqual(saved, moved)
+        XCTAssertEqual(saved.document.annotations[0].id, mark.id)
+        XCTAssertEqual(saved.sourcePNG, original.sourcePNG)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["moved.capture"])
+    }
+
+    func testVersionDispatchAndClosedObjects() throws {
+        let future = try Data(contentsOf: format.appendingPathComponent("invalid/future.json"))
+        XCTAssertThrowsError(try CaptureDocument(json: future)) {
+            XCTAssertEqual($0 as? CaptureDocumentError, .unsupportedVersion(2))
+        }
+        let styles = try String(contentsOf: fixture("styles").appendingPathComponent("document.json"), encoding: .utf8)
+        for replacement in [#""font": "Missing", "fontSize""#, #""fontSize": 10, "fontSize""#] {
+            let bad = styles.replacingOccurrences(of: #""fontSize""#, with: replacement)
+            XCTAssertThrowsError(try CaptureDocument(json: Data(bad.utf8)))
+        }
+        for (key, value) in [("ellipse", "futureShape"), ("#2867DFFF", "blue"), ("16,", "0,"),
+                             (#""x": 20"#, #""x": 20, "z": 0"#)] {
+            let bad = styles.replacingOccurrences(of: key, with: value)
+            XCTAssertThrowsError(try CaptureDocument(json: Data(bad.utf8)))
+        }
+        XCTAssertThrowsError(try CaptureDocument(json: Data(#"{"annotations":[]}"#.utf8)))
+        XCTAssertThrowsError(try CaptureDocument(json: Data(#"{"version":1,"annotations":[],"path":"../x"}"#.utf8)))
+        XCTAssertEqual(try CaptureDocument(json: Data(#"{"annotations":[],"version":1}"#.utf8)), CaptureDocument())
+    }
+
+    func testUnicodeAndEscapedText() throws {
+        let text = #"😃: "quote" \ שָׁלוֹם"# + "\n第二行"
+        let doc = CaptureDocument(annotations: [
+            .init(color: "#abcd1234", shape: .text(bounds: .init(x: -10, y: 5, width: 11, height: 15),
+                                                  text: text, fontSize: 12.5, background: "#00000000"))
+        ])
+        XCTAssertEqual(try CaptureDocument(json: doc.json()), doc)
+    }
+
+    func testWriterValidatesMutationsBeforeCreatingFiles() throws {
+        var package = try CapturePackage(reading: fixture("arrow"))
+        let mark = package.document.annotations[0]
+        package.document.annotations.append(mark)
+        let url = try temporaryDirectory().appendingPathComponent("bad.capture")
+        XCTAssertThrowsError(try package.write(to: url))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        for x in [Double.nan, .infinity, 40000, 1] {
+            package.document.annotations = [.init(color: mark.color,
+                shape: .arrow(start: .init(x: x, y: 2), end: .init(x: 1, y: 2), strokeWidth: 4))]
+            XCTAssertThrowsError(try package.document.json())
+        }
+        package.document.annotations = Array(repeating: mark, count: 4097)
+        XCTAssertThrowsError(try package.document.json())
+    }
+
+    func testRejectsMissingExtraAndLinkedEntries() throws {
+        let root = try temporaryDirectory()
+        let files = FileManager.default
+        let url = root.appendingPathComponent("bad.capture")
+        try files.copyItem(at: fixture("arrow"), to: url)
+        let extra = url.appendingPathComponent("preview.png")
+        try Data().write(to: extra)
+        XCTAssertThrowsError(try CapturePackage(reading: url))
+        try files.removeItem(at: extra)
+        let source = url.appendingPathComponent("source.png")
+        try files.removeItem(at: source)
+        XCTAssertThrowsError(try CapturePackage(reading: url))
+        try files.createSymbolicLink(at: source, withDestinationURL: fixture("arrow").appendingPathComponent("source.png"))
+        XCTAssertThrowsError(try CapturePackage(reading: url))
+        let link = root.appendingPathComponent("link.capture")
+        try files.createSymbolicLink(at: link, withDestinationURL: fixture("arrow"))
+        XCTAssertThrowsError(try CapturePackage(reading: link))
+    }
+
+    func testRejectsDamagedOrOversizedAssets() throws {
+        let png = try Data(contentsOf: fixture("arrow").appendingPathComponent("source.png"))
+        var badCRC = png
+        badCRC[48] ^= 1
+        for data in [Data(), Data(png.prefix(12)), Data(png.dropLast()), png + Data([0]), badCRC] {
+            XCTAssertThrowsError(try CapturePackage(document: .init(), sourcePNG: data))
+        }
+        XCTAssertThrowsError(try CaptureDocument(json: Data(repeating: 32, count: 8 * 1024 * 1024 + 1)))
+        let url = try temporaryDirectory().appendingPathComponent("large.capture")
+        try FileManager.default.copyItem(at: fixture("arrow"), to: url)
+        let file = try FileHandle(forWritingTo: url.appendingPathComponent("source.png"))
+        try file.truncate(atOffset: 128 * 1024 * 1024 + 1)
+        try file.close()
+        XCTAssertThrowsError(try CapturePackage(reading: url)) {
+            XCTAssertEqual($0 as? CaptureDocumentError, .tooLarge("source.png"))
+        }
+    }
+}
