@@ -80,10 +80,8 @@ final class AgentDocument {
             if state.selectedAnnotationID == annotation.id { state.selectedAnnotationID = nil }
         case "blur_region", "crop_document":
             try Self.checkSize(state.imageSize)
-            let bounds = method == "crop_document" ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize)
-            let rect = try rectangle(args["bounds"]!).intersection(bounds).integral
-            guard !rect.isNull, rect.width >= 1, rect.height >= 1 else { throw AgentError("invalid_bounds", "Region does not intersect the allowed bounds.") }
-            try Self.checkSize(rect.size)
+            let rect = try rectangle(args["bounds"]!).intersection(CGRect(origin: .zero, size: state.imageSize)).integral
+            guard !rect.isNull, rect.width >= 1, rect.height >= 1 else { throw AgentError("invalid_bounds", "Region does not intersect the original image.") }
             let before = state.revisionID
             if method == "blur_region" {
                 let radius = try number(args, "radius", fallback: 16, range: 1...100)

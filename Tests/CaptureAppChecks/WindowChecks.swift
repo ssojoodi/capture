@@ -807,8 +807,8 @@ enum WindowChecks {
                     state.selectedTool = tool
                     canvas.toolDidChange()
                     func event(_ type: NSEvent.EventType, _ point: CGPoint) -> NSEvent {
-                        let location = canvas.convert(CGPoint(x: canvas.imageOrigin.x + point.x * scale,
-                                                             y: canvas.imageOrigin.y + point.y * scale), to: nil)
+                        let location = canvas.convert(CGPoint(x: canvas.bounds.midX + (point.x - state.imageSize.width / 2) * scale,
+                                                             y: canvas.bounds.midY + (point.y - state.imageSize.height / 2) * scale), to: nil)
                         return NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: 0,
                             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
                     }
@@ -836,22 +836,6 @@ enum WindowChecks {
                     precondition(state.flattenedImage()!.size == expanded.size)
                     precondition(state.undo() && state.canvasBounds == CGRect(origin: .zero, size: state.imageSize))
                     precondition(state.redo() && state.canvasBounds == expanded)
-                    if tool == .rectangle {
-                        state.selectedTool = .crop
-                        canvas.toolDidChange()
-                        canvas.mouseDown(with: event(.leftMouseDown, pair.0))
-                        canvas.mouseDragged(with: event(.leftMouseDragged, pair.1))
-                        if scale == 1 && pair.0.x > 0 {
-                            let bitmap = canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds)!
-                            canvas.cacheDisplay(in: canvas.bounds, to: bitmap)
-                            let file = URL(fileURLWithPath: "artifacts/verification/capture-expanded-crop.png")
-                            try! FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                            try! bitmap.representation(using: .png, properties: [:])!.write(to: file)
-                        }
-                        canvas.mouseUp(with: event(.leftMouseUp, pair.1))
-                        precondition(state.imageSize == expected.size && state.annotations.isEmpty)
-                        precondition(state.undo() && state.canvasBounds == expanded)
-                    }
                     window.close()
                 }
             }
