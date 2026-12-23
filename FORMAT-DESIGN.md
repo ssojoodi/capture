@@ -1,6 +1,6 @@
 # How should a .capture document travel?
 
-This is a design discussion. The commitment is an open, versioned specification that anyone can implement without installing Capture. The container and schema are still open.
+[Version 1](Format/README.md) adopts the directory package with JSON and a minimal PNG. The original trade-offs and review questions follow.
 
 ## One file to a Mac user, separate assets to Git?
 

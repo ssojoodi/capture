@@ -2,6 +2,8 @@
 
 Capture is a minimal native macOS screenshot annotation app.
 
+See the [open .capture document format](Format/README.md) for the v1 specification, schema and examples.
+
 The goal is a fast, light-mode editor for common screenshot markup:
 
 - arrows
