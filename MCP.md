@@ -68,7 +68,7 @@ imageY = originY + previewY * imagePixelsPerPreviewPixelY
 
 The mapping fields are returned in `preview`. The PNG has no selection handles or other window decorations.
 
-Blur and crop are clipped to the original image, matching Capture's existing tools. Blur edits underlying pixels rather than creating a movable object. Crop flattens visible annotations, clears their IDs, and resets the image origin. Undo restores the previous pixels and editable annotations.
+Crop is clipped to the full canvas, including annotations outside the image. Blur is clipped to the original image. Blur edits underlying pixels rather than creating a movable object. Crop flattens visible annotations, clears their IDs, and resets the image origin. Undo restores the previous pixels and editable annotations.
 
 ### Files and limits
 

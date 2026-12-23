@@ -451,7 +451,7 @@ final class AnnotationCanvasView: NSView {
             return
         }
 
-        let point = rawPoint.clampedToImage(size: state.imageSize)
+        let point = rawPoint.clamped(to: state.selectedTool == .crop ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize))
         switch state.selectedTool {
         case .highlighter:
             interaction = .creatingAnnotation(start: rawPoint, annotation: HighlightAnnotation(points: [rawPoint], color: currentColor, strokeWidth: drawingSize.lineThickness * 3))
@@ -576,7 +576,7 @@ final class AnnotationCanvasView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard state.hasImage else { return }
         let rawPoint = imagePoint(for: event.locationInWindow)
-        let point = rawPoint.clampedToImage(size: state.imageSize)
+        let point = rawPoint.clamped(to: state.selectedTool == .crop ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize))
 
         switch interaction {
         case .idle:
@@ -808,7 +808,7 @@ final class AnnotationCanvasView: NSView {
 }
 
 private extension CGPoint {
-    func clampedToImage(size: CGSize) -> CGPoint {
-        CGPoint(x: min(max(0, x), size.width), y: min(max(0, y), size.height))
+    func clamped(to bounds: CGRect) -> CGPoint {
+        CGPoint(x: min(max(bounds.minX, x), bounds.maxX), y: min(max(bounds.minY, y), bounds.maxY))
     }
 }

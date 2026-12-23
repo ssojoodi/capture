@@ -318,6 +318,25 @@ final class AnnotationCoreTests: XCTestCase {
         XCTAssertEqual(state.annotation(at: CGPoint(x: 25, y: 25))?.id, bottom.id)
     }
 
+    func testCropBeyondImageRetainsAnnotationPixels() throws {
+        let state = AnnotationDocumentState()
+        state.load(image: solidImage(width: 100, height: 100, color: .white))
+        state.addAnnotation(RectangleAnnotation(bounds: CGRect(x: -60, y: 20, width: 80, height: 60),
+                                                strokeColor: .red, strokeWidth: 8))
+        let canvas = state.canvasBounds
+        state.setCropRect(canvas.insetBy(dx: -10, dy: -10))
+        XCTAssertEqual(state.cropRect, canvas)
+        state.setCropRect(nil)
+
+        state.applyCrop(CGRect(x: -62, y: 30, width: 40, height: 40))
+        XCTAssertEqual(state.imageSize, CGSize(width: 40, height: 40))
+        let image = try XCTUnwrap(state.flattenedImage())
+        XCTAssertGreaterThan(try XCTUnwrap(image.sampleColor(x: 2, y: 20)).alphaComponent, 0.9)
+        XCTAssertEqual(try XCTUnwrap(image.sampleColor(x: 30, y: 20)).alphaComponent, 0)
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual(state.canvasBounds, canvas)
+    }
+
     func testCropRectIsClampedToImageBounds() {
         let state = AnnotationDocumentState()
         state.load(image: solidImage(width: 300, height: 200, color: .white))
