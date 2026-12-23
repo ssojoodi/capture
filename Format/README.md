@@ -55,3 +55,20 @@ Read the version before interpreting marks. Future Capture readers must retain v
 Validate the schema, then check package structure, byte limits, PNG profile and decoding, unique IDs and distinct arrow endpoints separately. Bound reads and decompression before allocating. A schema alone cannot validate files or relationships between values.
 
 From the repository root, run the independent fixture checks with Python, jsonschema and Pillow, for example with `uv run --with jsonschema --with pillow python Format/check_examples.py`. These check the schema, sample geometry and image content. The Swift tests also exercise malformed packages and compatibility.
+
+## Swift reference API
+
+`CaptureDocument(json:)` and `json()` read and write a manifest independently of the asset. `CapturePackage` validates the package and exposes the original PNG bytes and pixel dimensions. For example, in a throwing function with file URLs for a source package and a new destination:
+
+```swift
+import CaptureCore
+
+var package = try CapturePackage(reading: source)
+package.document.annotations.append(.init(
+    color: "#DF254FFF",
+    shape: .arrow(start: .init(x: 20, y: 12), end: .init(x: 138, y: 48), strokeWidth: 4)
+))
+try package.write(to: destination)
+```
+
+The writer stages both files beside the destination and fails if it already exists. Readers reject linked package entries, including hard links. A changed annotation preserves the PNG bytes. Swift may normalize JSON layout, UUID casing and number spelling on first write.

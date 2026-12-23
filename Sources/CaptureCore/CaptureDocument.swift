@@ -115,40 +115,54 @@ public struct CaptureDocument: Equatable {
         let manifest = try decoder.decode(V1.self, from: json)
         self.init(annotations: manifest.annotations)
         try validate()
-        try checkFields(json)
+        // All fields in v1 are mandatory. Codable discards unknown and duplicate
+        // keys, so the typed result must have exactly as many fields as the input.
+        guard try Self.memberCount(json) == Self.memberCount(encoded(pretty: false)) else {
+            throw CaptureDocumentError.invalidManifest("Unknown or duplicate field")
+        }
     }
 
     public func json() throws -> Data {
         try validate()
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
-        let data = try encoder.encode(V1(version: 1, annotations: annotations))
-        guard data.count <= Self.manifestLimit else { throw CaptureDocumentError.tooLarge("document.json") }
-        return data
+        let pretty = try encoded(pretty: true)
+        if pretty.count <= Self.manifestLimit { return pretty }
+        let compact = try encoded(pretty: false)
+        guard compact.count <= Self.manifestLimit else { throw CaptureDocumentError.tooLarge("document.json") }
+        return compact
     }
 
-    // Codable ignores extra keys. Every v1 field is required, so any additional
-    // key (including a duplicate) increases the total number of member separators.
-    private func checkFields(_ data: Data) throws {
-        var expected = 2 // version and annotations
-        for mark in annotations {
-            expected += 3 // id, color and type
-            switch mark.shape {
-            case .arrow: expected += 3 + 2 * 2
-            case .rectangle, .ellipse: expected += 2 + 4
-            case .highlight(let points, _): expected += 2 + 2 * points.count
-            case .text: expected += 4 + 4
-            }
-        }
+    private func encoded(pretty: Bool) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        if pretty { encoder.outputFormatting.insert(.prettyPrinted) }
+        return try encoder.encode(V1(version: 1, annotations: annotations))
+    }
+
+    // Count only colons outside strings. Foundation also accepts trailing commas
+    // on some platforms, which are invalid in an independently authored JSON file.
+    private static func memberCount(_ data: Data) throws -> Int {
+        var count = 0
         var quoted = false
         var escaped = false
+        var afterComma = false
         for byte in data {
-            if escaped { escaped = false }
-            else if quoted && byte == 92 { escaped = true }
-            else if byte == 34 { quoted.toggle() }
-            else if !quoted && byte == 58 { expected -= 1 }
+            if quoted {
+                if escaped { escaped = false }
+                else if byte == 0x5C { escaped = true }
+                else if byte == 0x22 { quoted = false }
+                continue
+            }
+            switch byte {
+            case 9, 10, 13, 32: continue
+            case 0x22: quoted = true
+            case 0x3A: count += 1
+            case 0x5D, 0x7D:
+                if afterComma { throw CaptureDocumentError.invalidManifest("Trailing comma") }
+            default: break
+            }
+            afterComma = byte == 0x2C
         }
-        guard expected == 0 else { throw CaptureDocumentError.invalidManifest("Unknown or duplicate field") }
+        return count
     }
 }
 

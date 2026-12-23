@@ -55,8 +55,9 @@ public struct CapturePackage: Equatable {
         }
         defer { closedir(stream) }
         var remaining: Set<String> = ["document.json", "source.png"]
-        errno = 0
-        while let entry = readdir(stream) {
+        while true {
+            errno = 0
+            guard let entry = readdir(stream) else { break }
             let name = withUnsafeBytes(of: entry.pointee.d_name) {
                 String(decoding: $0.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self)
             }

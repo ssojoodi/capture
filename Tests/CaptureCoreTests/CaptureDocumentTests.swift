@@ -58,6 +58,8 @@ final class CaptureDocumentTests: XCTestCase {
         XCTAssertThrowsError(try CaptureDocument(json: future)) {
             XCTAssertEqual($0 as? CaptureDocumentError, .unsupportedVersion(2))
         }
+        XCTAssertThrowsError(try CaptureDocument(json: Data(#"{"version":1,"annotations":[],}"#.utf8)))
+        XCTAssertThrowsError(try CaptureDocument(json: Data(#"{"version":1,"annotations":[],"version":1}"#.utf8)))
         let styles = try String(contentsOf: fixture("styles").appendingPathComponent("document.json"), encoding: .utf8)
         for replacement in [#""font": "Missing", "fontSize""#, #""fontSize": 10, "fontSize""#] {
             let bad = styles.replacingOccurrences(of: #""fontSize""#, with: replacement)
@@ -115,6 +117,21 @@ final class CaptureDocumentTests: XCTestCase {
         let link = root.appendingPathComponent("link.capture")
         try files.createSymbolicLink(at: link, withDestinationURL: fixture("arrow"))
         XCTAssertThrowsError(try CapturePackage(reading: link))
+    }
+
+    func testRGBAWithSplitChunksAndValidChecksums() throws {
+        // Minimal zlib fixtures. All have valid CRCs, even those with invalid raster data.
+        let pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAA0lEQVR4nGOqZ4K+AAAACElEQVRgAAIAAAUAAQKnrkoAAAAASUVORK5CYII="
+        let package = try CapturePackage(document: .init(), sourcePNG: XCTUnwrap(Data(base64Encoded: pixel)))
+        XCTAssertEqual(package.width, 1)
+        XCTAssertEqual(package.height, 1)
+        let invalidFilter = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAA0lEQVR4nGOqZ4K+AAAACElEQVRlAAIAAB4ABsRQeRwAAAAASUVORK5CYII="
+        let wide = "iVBORw0KGgoAAAANSUhEUgAAQAEAAAABCAYAAADJXd1mAAAAA0lEQVR4nGOqZ4K+AAAABklEQVQAAAABAAFGM0NhAAAAAElFTkSuQmCC"
+        let excessData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAA0lEQVR4nGOqZ4K+AAAACElEQVRgAAEAAAYAAYZ1Yr0AAAAASUVORK5CYII="
+        for fixture in [invalidFilter, wide, excessData] {
+            let data = try XCTUnwrap(Data(base64Encoded: fixture))
+            XCTAssertThrowsError(try CapturePackage(document: .init(), sourcePNG: data))
+        }
     }
 
     func testRejectsDamagedOrOversizedAssets() throws {
