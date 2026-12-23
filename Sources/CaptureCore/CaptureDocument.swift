@@ -225,3 +225,15 @@ extension CaptureDocument.Mark: Codable {
         }
     }
 }
+
+extension CaptureDocumentError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .unsupportedVersion(let version): return "Unsupported Capture version \(version). Expected version 1."
+        case .invalidManifest(let reason): return "Invalid document.json. \(reason)"
+        case .invalidPackage: return "Expected a .capture directory with only document.json and source.png as regular files."
+        case .invalidPNG: return "Invalid source.png. Use a minimal 8-bit RGB or RGBA PNG."
+        case .tooLarge(let item): return "\(item) exceeds the Capture v1 limit."
+        }
+    }
+}

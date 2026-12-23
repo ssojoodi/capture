@@ -71,6 +71,9 @@ enum WindowChecks {
         controller.showWindow(nil)
         let fixture = URL(fileURLWithPath: "Format/examples/styles.capture")
         precondition(controller.openDroppedFile(fixture))
+        let reference = URL(fileURLWithPath: "artifacts/verification/native-styles.png")
+        try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try state.imageData()!.write(to: reference)
         precondition(controller.writeEditable(to: url))
         let id = state.annotations[0].id
         state.selectedAnnotationID = id

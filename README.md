@@ -163,3 +163,17 @@ Enable Automatically Check for Updates in the Capture menu for optional daily ch
 Local MCP agents can annotate images in Capture's open windows. Choose **Capture → Allow Agent Control**, then **Copy MCP Configuration** to connect a client. Agent control is off by default, and edits can be undone normally.
 
 See [MCP setup and tools](MCP.md) for connection instructions and examples.
+
+## Editable documents and headless export
+
+Choose **File → Save Editable Document…** to save a new `.capture` package. Open it in Finder, drop it on the canvas or use File → Open. Command-S updates the open package. Save As creates another package. Use Export for a flattened copy. Ordinary PNG and JPEG saves still work as before. If a document changed on disk, save a separate copy or reopen before editing again.
+
+The app executable also works from a terminal without opening a window. From a source checkout, substitute `.build/DerivedData/Build/Products/Debug/Capture.app` for the installed app.
+
+```sh
+capture=/Applications/Capture.app/Contents/MacOS/Capture
+"$capture" validate Format/examples/styles.capture
+"$capture" render Format/examples/styles.capture -o styles.png
+```
+
+Validation checks the manifest and source. Rendering additionally limits the expanded canvas to 16,384 pixels per side and 32 megapixels. Use `--force` after the output path to replace a generated PNG. Exit codes are 0 for success, 1 for document or output errors and 2 for usage errors. Run `bash scripts/check_cli.sh` after a Debug build to exercise both commands.
