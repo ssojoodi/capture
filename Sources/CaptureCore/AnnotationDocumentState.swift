@@ -43,6 +43,11 @@ public final class AnnotationDocumentState {
         }
         return result.integral
     }
+    public var nextStepNumber: Int? {
+        let used = Set(annotations.compactMap { ($0 as? StepAnnotation)?.number })
+        let next = (used.max() ?? 0) + 1
+        return next <= 999 ? next : (1...999).first { !used.contains($0) }
+    }
     public var canUndo: Bool { !undoStack.isEmpty }
     public var canRedo: Bool { !redoStack.isEmpty }
 }
@@ -132,6 +137,10 @@ extension AnnotationDocumentState {
     public func applyColorToSelected(_ color: NSColor) -> Bool {
         guard let annotation = annotation(with: selectedAnnotationID) else { return false }
         switch annotation {
+        case let step as StepAnnotation:
+            guard !colorsMatch(step.color, color) else { return false }
+            recordUndoSnapshot()
+            step.color = color
         case let highlight as HighlightAnnotation:
             guard !colorsMatch(highlight.color, color) else { return false }
             recordUndoSnapshot()
@@ -173,6 +182,10 @@ extension AnnotationDocumentState {
     public func applyThicknessToSelected(_ thickness: CGFloat) -> Bool {
         guard let annotation = annotation(with: selectedAnnotationID) else { return false }
         switch annotation {
+        case let step as StepAnnotation:
+            guard step.diameter != thickness else { return false }
+            recordUndoSnapshot()
+            step.diameter = thickness
         case let text as TextAnnotation:
             guard text.fontSize != thickness else { return false }
             recordUndoSnapshot()

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "annotations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "type": "step",
+      "center": {"x": 44, "y": 48},
+      "number": 1,
+      "diameter": 48,
+      "color": "#DF254FFF"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "type": "step",
+      "center": {"x": 96, "y": 48},
+      "number": 2,
+      "diameter": 48,
+      "color": "#DF254FFF"
+    }
+  ]
+}

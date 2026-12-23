@@ -182,8 +182,13 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         edited, _ = lazy.tool('add_annotation', dict(current(session), kind='arrow',
                               properties={'start': {'x': 20, 'y': 30}, 'end': {'x': 200, 'y': 100}}))
         lazy.tool('save_document', dict(current(session), path=path), error='stale_revision')
-        saved, _ = lazy.tool('save_document', dict(current(edited), path=path))
+        marker = {'center': {'x': 32, 'y': 50}, 'number': 2.5}
+        lazy.tool('add_annotation', dict(current(edited), kind='step', properties=marker), error='invalid_arguments')
+        marker['number'] = 12
+        marked, _ = lazy.tool('add_annotation', dict(current(edited), kind='step', properties=marker))
+        saved, _ = lazy.tool('save_document', dict(current(marked), path=path))
         other, _ = lazy.tool('open_document', {'path': path})
+        assert other['annotations'][1]['properties']['number'] == 12
         assert other['annotations'][0]['annotationID'] == edited['annotationID']
         changed, _ = lazy.tool('update_annotation', dict(current(other), annotationID=edited['annotationID'],
                                                           properties={'color': '#112233'}))

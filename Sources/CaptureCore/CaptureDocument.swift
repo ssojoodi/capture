@@ -40,6 +40,7 @@ public struct CaptureDocument: Equatable {
 
     public struct Mark: Equatable {
         public enum Shape: Equatable {
+            case step(center: Point, number: Int, diameter: Double)
             case arrow(start: Point, end: Point, strokeWidth: Double)
             case rectangle(bounds: Bounds, strokeWidth: Double)
             case ellipse(bounds: Bounds, strokeWidth: Double)
@@ -65,12 +66,14 @@ public struct CaptureDocument: Equatable {
             guard isColor(color) else { return false }
             let widths = 0.1...512.0
             switch shape {
+            case let .step(center, number, diameter):
+                return center.valid && (1...999).contains(number) && (12...512).contains(diameter)
             case let .arrow(start, end, width):
                 return start.valid && end.valid && start != end && widths.contains(width)
             case let .rectangle(box, width), let .ellipse(box, width):
                 return box.valid && widths.contains(width)
             case let .highlight(points, width):
-                return (2...65536).contains(points.count) && points.allSatisfy(\.valid) && widths.contains(width)
+                return (1...65536).contains(points.count) && points.allSatisfy(\.valid) && widths.contains(width)
             case let .text(box, text, size, background):
                 return box.valid && (1...16384).contains(text.unicodeScalars.count)
                     && (1...512).contains(size) && isColor(background)
@@ -168,7 +171,7 @@ public struct CaptureDocument: Equatable {
 
 extension CaptureDocument.Mark: Codable {
     private enum Key: String, CodingKey {
-        case id, type, color, start, end, bounds, points, strokeWidth, text, fontSize, background
+        case id, type, color, center, number, diameter, start, end, bounds, points, strokeWidth, text, fontSize, background
     }
 
     public init(from decoder: Decoder) throws {
@@ -179,6 +182,10 @@ extension CaptureDocument.Mark: Codable {
         func bounds() throws -> CaptureDocument.Bounds { try values.decode(CaptureDocument.Bounds.self, forKey: .bounds) }
         let type = try values.decode(String.self, forKey: .type)
         switch type {
+        case "step":
+            shape = try .step(center: values.decode(CaptureDocument.Point.self, forKey: .center),
+                              number: values.decode(Int.self, forKey: .number),
+                              diameter: values.decode(Double.self, forKey: .diameter))
         case "arrow":
             shape = try .arrow(start: values.decode(CaptureDocument.Point.self, forKey: .start),
                                end: values.decode(CaptureDocument.Point.self, forKey: .end), strokeWidth: width())
@@ -199,6 +206,11 @@ extension CaptureDocument.Mark: Codable {
         try values.encode(id, forKey: .id)
         try values.encode(color, forKey: .color)
         switch shape {
+        case let .step(center, number, diameter):
+            try values.encode("step", forKey: .type)
+            try values.encode(center, forKey: .center)
+            try values.encode(number, forKey: .number)
+            try values.encode(diameter, forKey: .diameter)
         case let .arrow(start, end, width):
             try values.encode("arrow", forKey: .type)
             try values.encode(start, forKey: .start)

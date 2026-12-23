@@ -12,6 +12,7 @@ reject() {
     test -s "$tmp/error"
 }
 "$capture" validate "$doc"
+"$capture" render Format/examples/steps.capture -o "$tmp/steps.png"
 "$capture" render "$doc" -o "$tmp/test.png"
 reject render "$doc" -o "$tmp/test.png"
 reject render "$doc" -o "$doc/source.png" --force

@@ -7,6 +7,7 @@ See the [open .capture document format](Format/README.md) for the v1 specificati
 The goal is a fast, light-mode editor for common screenshot markup:
 
 - arrows
+- numbered steps (press N or Option-N and click repeatedly, then Esc to select and move)
 - text
 - blur
 - crop

@@ -121,6 +121,8 @@ private extension CaptureDocument.Mark {
         let r = annotation.bounds
         let box = CaptureDocument.Bounds(x: r.minX, y: height - r.maxY, width: r.width, height: r.height)
         switch annotation {
+        case let a as StepAnnotation:
+            self.init(id: a.id, color: a.color.rgba, shape: .step(center: point(a.center), number: a.number, diameter: a.diameter))
         case let a as ArrowAnnotation:
             self.init(id: a.id, color: a.color.rgba, shape: .arrow(start: point(a.start), end: point(a.end), strokeWidth: a.strokeWidth))
         case let a as RectangleAnnotation:
@@ -143,6 +145,8 @@ private extension CaptureDocument.Mark {
         }
         let c = NSColor(rgba: color)
         switch shape {
+        case let .step(center, number, diameter):
+            return StepAnnotation(id: id, center: point(center), number: number, diameter: diameter, color: c)
         case let .arrow(start, end, width):
             return ArrowAnnotation(id: id, start: point(start), end: point(end), color: c, strokeWidth: width)
         case let .rectangle(box, width):

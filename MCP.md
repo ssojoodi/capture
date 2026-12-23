@@ -44,7 +44,7 @@ Supply an absolute unused path ending in `.capture` on first save or to create a
 | `open_image` | `path` | Decode a local image into a new visible document |
 | `inspect_document` | `documentID` | Document state and annotation IDs/properties |
 | `preview_document` | `documentID` | PNG plus revision and coordinate mapping |
-| `add_annotation` | `documentID`, `revision`, `kind`, `properties` | Add an arrow, rectangle, ellipse, freehand highlight or text box; return its ID |
+| `add_annotation` | `documentID`, `revision`, `kind`, `properties` | Add an arrow, rectangle, ellipse, freehand highlight, numbered step or text box; return its ID |
 | `update_annotation` | `documentID`, `revision`, `annotationID`, `properties` | Update supplied properties while retaining the annotation ID |
 | `delete_annotation` | `documentID`, `revision`, `annotationID` | Remove an annotation |
 | `blur_region` | `documentID`, `revision`, `bounds` | Blur base-image pixels; optional `radius` defaults to 16 |
@@ -63,6 +63,7 @@ Coordinates are image pixels from the **original image's top-left**, with positi
 - Bounds: `{ "x": 30, "y": 40, "width": 200, "height": 80 }`.
 - Arrows require `start` and `end`; use these endpoints for moving/resizing, not bounds.
 - Highlighters require `points` (1–10000 x/y pairs); optional `color` and `strokeWidth` default to yellow and 48 pixels. Strokes use fixed 35% opacity.
+- Steps use kind `step` and require `center` with x and y. Optional `number` is an integer from 1 to 999 (defaults to the next available number), `diameter` is 12–512 pixels and `color` sets the fill.
 - Rectangles and ellipses require `bounds`.
 - Text requires `bounds` and `text`. Text wraps at the box width and expands downward to fit.
 - Arrows and shapes accept `color` and `strokeWidth`; text accepts `color`, `fontSize`, and `backgroundColor`.

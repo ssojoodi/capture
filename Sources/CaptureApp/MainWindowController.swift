@@ -21,7 +21,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private weak var shareSession: PNGShareSession?
     var onWindowClosed: ((MainWindowController) -> Void)?
     private static let toolShortcuts: [Tool: String] = [
-        .highlighter: "h", .arrow: "a", .text: "t", .ellipse: "e", .rectangle: "r", .blur: "b", .crop: "c"
+        .step: "n", .highlighter: "h", .arrow: "a", .text: "t", .ellipse: "e", .rectangle: "r", .blur: "b", .crop: "c"
     ]
     private static let shortcutHints: [NSToolbarItem.Identifier: String] = [
         .init(Tool.select.rawValue): "Esc",
@@ -72,6 +72,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             ToolbarSpec(identifier: ToolbarID.zoomFit, label: "Fit", symbol: "arrow.up.left.and.down.right.magnifyingglass", action: #selector(zoomToFit(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.select.rawValue), label: "Select", symbol: "cursorarrow", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.arrow.rawValue), label: "Arrow", symbol: "arrow.up.right", action: #selector(selectTool(_:))),
+            ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.step.rawValue), label: "Step", symbol: "1.circle.fill", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.highlighter.rawValue), label: "Highlighter", symbol: "highlighter", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.text.rawValue), label: "Text", symbol: "textformat", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.blur.rawValue), label: "Blur", symbol: "drop", action: #selector(selectTool(_:))),
@@ -197,6 +198,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
                 self.canvasView.setSpacePanEnabled(true)
                 return nil
             }
+            if shortcutModifiers.isEmpty && event.charactersIgnoringModifiers?.lowercased() == "n" {
+                self.activateTool(.step)
+                return nil
+            }
             if shortcutModifiers == .option,
                let key = event.characters(byApplyingModifiers: [])?.lowercased() {
                 if let tool = Self.toolShortcuts.first(where: { $0.value == key })?.key {
@@ -295,6 +300,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             .space,
             NSToolbarItem.Identifier(Tool.select.rawValue),
             NSToolbarItem.Identifier(Tool.arrow.rawValue),
+            NSToolbarItem.Identifier(Tool.step.rawValue),
             NSToolbarItem.Identifier(Tool.highlighter.rawValue),
             NSToolbarItem.Identifier(Tool.text.rawValue),
             NSToolbarItem.Identifier(Tool.blur.rawValue),

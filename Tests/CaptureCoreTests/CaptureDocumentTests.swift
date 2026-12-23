@@ -19,6 +19,30 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testStepEditingAndPersistence() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("arrow"), in: state)
+        let step = StepAnnotation(center: CGPoint(x: 20, y: 32), number: 1)
+        state.addAnnotation(step)
+        XCTAssertEqual(state.nextStepNumber, 2)
+        XCTAssertTrue(state.applyColorToSelected(.blue))
+        XCTAssertTrue(state.applyThicknessToSelected(64))
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual((state.annotations.last as? StepAnnotation)?.diameter, 52)
+        XCTAssertTrue(state.redo())
+        let url = try temporaryDirectory().appendingPathComponent("steps.capture")
+        _ = try EditableDocument.create(url, from: state)
+        let reopened = AnnotationDocumentState()
+        _ = try EditableDocument.open(url, in: reopened)
+        let saved = try XCTUnwrap(reopened.annotation(with: step.id) as? StepAnnotation)
+        XCTAssertEqual(saved.number, 1)
+        XCTAssertEqual(saved.center, step.center)
+        XCTAssertEqual(saved.diameter, 64)
+        XCTAssertEqual(try XCTUnwrap(saved.color.usingColorSpace(.sRGB)).blueComponent, 1, accuracy: 0.01)
+        saved.number = 0
+        XCTAssertThrowsError(try EditableDocument.create(url.deletingLastPathComponent().appendingPathComponent("bad.capture"), from: reopened))
+    }
+
     func testNativeSaveAndReopen() throws {
         let root = try temporaryDirectory()
         for name in ["arrow", "styles"] {

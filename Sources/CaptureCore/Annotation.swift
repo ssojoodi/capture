@@ -437,3 +437,66 @@ public final class HighlightAnnotation: Annotation {
         HighlightAnnotation(id: id, points: points, color: color, strokeWidth: strokeWidth)
     }
 }
+
+/// A circular callout. Its size is controlled by the toolbar, independently of zoom.
+public final class StepAnnotation: Annotation {
+    public let id: UUID
+    public var center: CGPoint
+    public var number: Int
+    public var diameter: CGFloat
+    public var color: NSColor
+
+    public init(id: UUID = UUID(), center: CGPoint, number: Int, diameter: CGFloat = 52, color: NSColor = CapturePalette.softRed) {
+        self.id = id
+        self.center = center
+        self.number = number
+        self.diameter = diameter
+        self.color = color
+    }
+
+    public var bounds: CGRect {
+        get { CGRect(x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter) }
+        set {
+            center = CGPoint(x: newValue.midX, y: newValue.midY)
+            diameter = min(newValue.width, newValue.height)
+        }
+    }
+
+    public func draw(in context: CGContext, baseImage: CGImage?, imageSize: CGSize, scale: CGFloat) {
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.setFillColor(color.cgColor)
+        context.fillEllipse(in: bounds)
+        let rim = diameter * 0.045
+        context.setStrokeColor(NSColor.white.cgColor)
+        context.setLineWidth(rim)
+        context.strokeEllipse(in: bounds.insetBy(dx: rim / 2, dy: rim / 2))
+        let c = color.usingColorSpace(.sRGB) ?? color
+        let light = c.redComponent * 0.299 + c.greenComponent * 0.587 + c.blueComponent * 0.114 > 0.65
+        let label = String(number)
+        let size = diameter * (label.count == 1 ? 0.63 : label.count == 2 ? 0.51 : 0.36)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: label, attributes: [
+            .font: NSFont.systemFont(ofSize: size, weight: .bold),
+            .foregroundColor: light ? NSColor.black : NSColor.white
+        ]))
+        let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        let oldMatrix = context.textMatrix
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: center.x - ink.midX, y: center.y - ink.midY)
+        CTLineDraw(line, context)
+        context.textMatrix = oldMatrix
+    }
+
+    public func hitTest(_ point: CGPoint) -> Bool {
+        hypot(point.x - center.x, point.y - center.y) <= diameter / 2 + 3
+    }
+
+    public func moveBy(dx: CGFloat, dy: CGFloat) {
+        center.x += dx
+        center.y += dy
+    }
+
+    public func copyAnnotation(id: UUID) -> Annotation {
+        StepAnnotation(id: id, center: center, number: number, diameter: diameter, color: color)
+    }
+}
