@@ -168,6 +168,25 @@ extension AnnotationDocumentState {
         self.selectedAnnotationID = nil
     }
 
+    /// Commit only the base pixels. Earlier snapshots could restore sensitive content.
+    public func makeBlursPermanent() throws {
+        guard !blurRegions.isEmpty else { return }
+        try EditableDocument.checkSize(imageSize)
+        let bounds = CGRect(origin: .zero, size: imageSize)
+        guard let source = baseCGImage,
+              let result = ImageRenderer.composite(source, size: imageSize, annotations: [],
+                  crop: bounds, outputSize: imageSize, redactions: blurRegions) else {
+            throw EditableError.unsupported
+        }
+        baseCGImage = result
+        baseImage = NSImage(cgImage: result, size: imageSize)
+        blurRegions.removeAll()
+        undoStack.removeAll()
+        redoStack.removeAll()
+        revisionID = UUID()
+        revisionDidChange?(revisionID)
+    }
+
     public func applyBlur(_ rect: CGRect, radius: CGFloat = 16) {
         guard let originalCGImage = baseCGImage else { return }
         let imageBounds = CGRect(origin: .zero, size: imageSize)

@@ -173,11 +173,11 @@ To refresh a screenshot, choose **File → Replace Source Image…** and select 
 
 For a side-by-side comparison, open the first image and choose **File → Compare Before and After…**. Pick an image or `.capture` document for the right side. Capture opens a new document and aligns the images at the top without scaling. The two images form one background. The labels and annotations from both documents remain editable. Press Command-S to save the comparison.
 
-### Redact a copy before sharing
+### Make blurs permanent
 
-Use **Blur** to mark each sensitive area. Undo or redo as needed, then choose **File → Make Blurs into Permanent Redactions** before closing the document. Capture opens a new window with every blur from this editing session replaced by opaque black pixels. It flattens all existing annotations into the image and leaves out their text, editing history and the original source file. You can add new annotations to the copy.
+Use **Blur** to mark sensitive areas. Adjust with Undo and Redo, then choose **File → Make Blurs into Permanent Redactions** before closing the document. Capture replaces those areas with opaque black pixels in the current base image and clears undo and redo history. All other annotations remain editable, including text over a redacted area.
 
-Reopened files contain blurred pixels without the original selection boundaries. Mark those areas again if needed. Review every edge and the rest of the copy. Press Command-S to save a new `.capture` package or export a PNG. Share only the reviewed copy. The original window, original file, clipboard and earlier exports may still contain the information. Blur and movable shapes are unsuitable for redaction.
+Review annotations for sensitive information before sharing. Command-S saves to the usual destination. The file on disk stays unchanged until you save. Earlier exports and clipboard copies may still contain sensitive information. If you reopen an image with ordinary blur already applied, mark those areas again because the file does not record blur boundaries.
 
 ### Command line
 

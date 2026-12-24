@@ -19,6 +19,43 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testInPlaceRedactionSavesOnlyBlackenedBaseAndRetainsEditableMarks() throws {
+        let state = AnnotationDocumentState()
+        let url = try temporaryDirectory().appendingPathComponent("working.capture")
+        try FileManager.default.copyItem(at: fixture("styles"), to: url)
+        let document = try EditableDocument.open(url, in: state)
+        let marks = state.annotations
+        let original = try CapturePackage(reading: url)
+        state.applyBlur(CGRect(x: 10, y: 10, width: 35, height: 20))
+        state.applyBlur(CGRect(x: 90, y: 40, width: 50, height: 40))
+        state.selectedAnnotationID = marks[0].id
+        state.deleteSelectedAnnotation()
+        XCTAssertTrue(state.undo())
+        let selected = state.annotations[0]
+        try state.makeBlursPermanent()
+        XCTAssertTrue(state.annotations[0] === selected)
+        XCTAssertFalse(state.undo() || state.redo())
+        XCTAssertTrue(state.blurRegions.isEmpty)
+        XCTAssertEqual(try CapturePackage(reading: url), original)
+        try document.save(state)
+        let saved = try CapturePackage(reading: url)
+        XCTAssertNotEqual(saved.sourcePNG, original.sourcePNG)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: saved.sourcePNG))
+        for (x, y) in [(12, 80), (110, 28)] {
+            let pixel = try XCTUnwrap(bitmap.colorAt(x: x, y: y))
+            XCTAssertEqual([pixel.redComponent, pixel.greenComponent, pixel.blueComponent, pixel.alphaComponent], [0, 0, 0, 1])
+        }
+        let reopened = AnnotationDocumentState()
+        _ = try EditableDocument.open(url, in: reopened)
+        XCTAssertEqual(reopened.annotations.map(\.id), marks.map(\.id))
+        reopened.selectedAnnotationID = marks[0].id
+        reopened.deleteSelectedAnnotation()
+        XCTAssertEqual(reopened.annotations.count, marks.count - 1)
+        XCTAssertTrue(reopened.undo())
+        XCTAssertFalse(reopened.undo())
+        XCTAssertEqual(reopened.imageData(), state.imageData())
+    }
+
     func testBlurRegionsFollowCropAndResetWithSource() throws {
         let state = AnnotationDocumentState()
         _ = try EditableDocument.open(fixture("styles"), in: state)

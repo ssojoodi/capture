@@ -158,14 +158,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @discardableResult
     func showDocument(comparison: ImageComparison? = nil) -> MainWindowController {
-        showDocument(state: comparison?.makeState() ?? AnnotationDocumentState(), kind: comparison == nil ? nil : .comparison)
-    }
-
-    @discardableResult
-    func showDocument(state: AnnotationDocumentState, kind: MainWindowController.CopyKind?) -> MainWindowController {
         let previousWindow = NSApp.keyWindow ?? windowControllers.last?.window
         let screen = previousWindow?.screen ?? NSScreen.main
-        let controller = MainWindowController(state: state, screen: screen)
+        let controller = MainWindowController(state: comparison?.makeState() ?? AnnotationDocumentState(), screen: screen)
         controller.onWindowClosed = { [weak self] closedController in
             self?.windowControllers.removeAll { $0 === closedController }
         }
@@ -179,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         controller.showWindow(nil)
         controller.window?.makeKeyAndOrderFront(nil)
-        if let kind { controller.prepareCopy(kind) }
+        if comparison != nil { controller.prepareComparison() }
         return controller
     }
 

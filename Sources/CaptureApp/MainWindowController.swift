@@ -15,13 +15,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private var keyMonitor: Any?
     private var sourceURL: URL?
     private var editable: EditableDocument?
-    enum CopyKind: String {
-        case comparison = "Before and After"
-        case redacted = "Redacted"
-
-        var filename: String { self == .comparison ? "comparison" : "redacted" }
-    }
-    private var newCopy: CopyKind?
+    private var isNewComparison = false
     private static let packageType = UTType(exportedAs: "com.sojoodi.capture.document", conformingTo: .package)
     private var sourceFormat: RasterImageFormat?
     private var savedRevisionID: UUID?
@@ -619,23 +613,20 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     @objc func makeBlursPermanent(_ sender: Any?) {
-        guard !state.blurRegions.isEmpty, !canvasView.isAgentBusy,
-              let delegate = NSApp.delegate as? AppDelegate else { return }
+        guard !state.blurRegions.isEmpty, !canvasView.isAgentBusy else { return }
         do {
-            let copy = try ImageRenderer.redactedCopy(of: state, covering: state.blurRegions)
-            delegate.showDocument(state: copy, kind: .redacted)
-            statusLabel.stringValue = "Original still contains sensitive content. Share only the reviewed copy."
+            try state.makeBlursPermanent()
+            canvasView.needsDisplay = true
+            statusLabel.stringValue = "Blurs blacked out. Review editable annotations before saving. Undo history cleared."
         } catch {
-            statusLabel.stringValue = "Couldn’t create a redacted copy. Original unchanged."
+            statusLabel.stringValue = "Couldn’t apply redactions. Image unchanged."
         }
     }
 
-    func prepareCopy(_ kind: CopyKind) {
-        newCopy = kind
+    func prepareComparison() {
+        isNewComparison = true
         canvasView.zoomToFit()
-        statusLabel.stringValue = kind == .redacted
-            ? "Only blurs from this session were blacked out. Review before sharing. Original unchanged."
-            : "Double-click a label to edit it. Save to keep the comparison editable."
+        statusLabel.stringValue = "Double-click a label to edit it. Save to keep the comparison editable."
         updateDocumentPresentation()
     }
 
@@ -819,10 +810,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             menuItem.state = canvasView.canChangeSize && canvasView.selectedSizePreset?.rawValue == menuItem.tag ? .on : .off
             return canvasView.canChangeSize
         }
-        if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
         if menuItem.action == #selector(makeBlursPermanent(_:)) {
             return !state.blurRegions.isEmpty && !canvasView.isAgentBusy
         }
+        if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
         if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) {
             return state.hasImage && !canvasView.isAgentBusy
         }
@@ -911,7 +902,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         guard state.hasImage else { return false }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [Self.packageType]
-        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? newCopy?.filename ?? "annotation") + ".capture"
+        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? (isNewComparison ? "comparison" : "annotation")) + ".capture"
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         return writeEditable(to: url)
     }
@@ -923,7 +914,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             } else {
                 editable = try EditableDocument.create(url, from: state)
             }
-            newCopy = nil
+            isNewComparison = false
             sourceURL = url
             sourceFormat = nil
             savedRevisionID = state.revisionID
@@ -966,7 +957,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func finishLoading(_ message: String) {
-        newCopy = nil
+        isNewComparison = false
         savedRevisionID = state.revisionID
         canvasView.toolDidChange()
         canvasView.zoomToFit()
@@ -993,7 +984,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func saveAsCurrentImage() -> Bool {
-        if editable != nil || newCopy != nil { return saveEditableAs() }
+        if editable != nil || isNewComparison { return saveEditableAs() }
         canvasView.commitTextEditing()
         guard state.hasImage else {
             statusLabel.stringValue = "Nothing to save"
@@ -1075,7 +1066,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func updateDocumentPresentation() {
         guard let window else { return }
         window.representedURL = sourceURL
-        window.title = sourceURL?.lastPathComponent ?? newCopy?.rawValue ?? AppMenu.appName
+        window.title = sourceURL?.lastPathComponent ?? (isNewComparison ? "Before and After" : AppMenu.appName)
         window.isDocumentEdited = hasUnsavedChanges
     }
 
