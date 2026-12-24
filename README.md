@@ -179,4 +179,4 @@ capture=/Applications/Capture.app/Contents/MacOS/Capture
 "$capture" render Format/examples/styles.capture -o styles.png
 ```
 
-Validation checks the manifest and source. Rendering additionally limits the expanded canvas to 16,384 pixels per side and 32 megapixels. Use `--force` after the output path to replace a generated PNG. Exit codes are 0 for success, 1 for document or output errors and 2 for usage errors. Run `bash scripts/check_cli.sh` after a Debug build to exercise both commands.
+Validation checks the manifest and source. Rendering additionally limits the expanded canvas to 16,384 pixels per side and 32 megapixels. Use `--force` after the output path to replace a generated PNG. Exit codes are 0 for success, 1 for document or output errors and 2 for usage errors. Run `bash scripts/check_cli.sh` after a Debug build to exercise both commands. Run this check inside the agent sandbox without elevation so an accidental GUI registration during rendering fails the check.

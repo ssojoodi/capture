@@ -26,9 +26,7 @@ private func runCommand(_ args: [String]) -> Int32 {
               output.deletingLastPathComponent().resolvingSymlinksInPath().pathExtension != "capture" else {
             return fail("Choose a PNG destination outside a .capture package.")
         }
-        let state = AnnotationDocumentState()
-        _ = try EditableDocument.open(input, in: state)
-        guard let png = state.imageData() else { return fail("Could not render this document.") }
+        let png = try EditableDocument.renderPNG(input)
         if !force && FileManager.default.fileExists(atPath: output.path) {
             return fail("Output exists. Use --force to replace it.")
         }

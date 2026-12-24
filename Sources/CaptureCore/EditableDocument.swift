@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import ImageIO
 
 public enum EditableError: LocalizedError {
     case changed, unsupported, size
@@ -25,16 +26,45 @@ public final class EditableDocument {
     }
 
     public static func open(_ url: URL, in state: AnnotationDocumentState) throws -> EditableDocument {
-        let package = try CapturePackage(reading: url)
-        guard let image = NSImage(data: package.sourcePNG), let cg = image.cgImageForRendering(),
-              cg.width == package.width, cg.height == package.height else { throw EditableError.unsupported }
-        let marks = package.document.annotations.map { $0.annotation(height: CGFloat(cg.height)) }
-        let size = CGSize(width: cg.width, height: cg.height)
-        let canvas = marks.reduce(CGRect(origin: .zero, size: size)) { $0.union($1.renderedBounds) }
-        try checkSize(canvas.integral.size)
-        state.load(image: NSImage(cgImage: cg, size: size))
-        state.annotations = marks
-        return EditableDocument(url: url, package: package, original: state.baseCGImage)
+        let content = try Content(url)
+        state.load(image: NSImage(cgImage: content.image, size: content.size))
+        state.annotations = content.marks
+        return EditableDocument(url: url, package: content.package, original: state.baseCGImage)
+    }
+
+    private struct Content {
+        let package: CapturePackage
+        let image: CGImage
+        let marks: [Annotation]
+        let size: CGSize
+        let canvas: CGRect
+
+        init(_ url: URL) throws {
+            package = try CapturePackage(reading: url)
+            guard let source = CGImageSourceCreateWithData(package.sourcePNG as CFData, nil),
+                  let cg = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                  cg.width == package.width, cg.height == package.height else { throw EditableError.unsupported }
+            image = cg
+            size = CGSize(width: cg.width, height: cg.height)
+            marks = package.document.annotations.map { $0.annotation(height: CGFloat(cg.height)) }
+            canvas = marks.reduce(CGRect(origin: .zero, size: size)) { $0.union($1.renderedBounds) }.integral
+            try EditableDocument.checkSize(canvas.size)
+        }
+    }
+
+    /// NSImage snapshots can register an application even without an NSApplication instance.
+    /// Keep both ends of the command-line pipeline in ImageIO.
+    public static func renderPNG(_ url: URL) throws -> Data {
+        let content = try Content(url)
+        let data = NSMutableData()
+        guard let image = ImageRenderer.composite(content.image, size: content.size, annotations: content.marks,
+                                                  crop: content.canvas, outputSize: content.canvas.size),
+              let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
+            throw EditableError.unsupported
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw EditableError.unsupported }
+        return data as Data
     }
 
     public static func create(_ url: URL, from state: AnnotationDocumentState) throws -> EditableDocument {

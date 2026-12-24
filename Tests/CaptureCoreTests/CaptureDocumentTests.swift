@@ -71,6 +71,18 @@ final class CaptureDocumentTests: XCTestCase {
         XCTAssertThrowsError(try EditableDocument.create(url.deletingLastPathComponent().appendingPathComponent("bad.capture"), from: reopened))
     }
 
+    func testHeadlessPNGMatchesNativeAcrossAllMarkTypes() throws {
+        // Arrow crosses the source edge, styles exercises text layout and steps uses Core Text.
+        for name in ["arrow", "styles", "steps"] {
+            let url = fixture(name)
+            let editor = AnnotationDocumentState()
+            _ = try EditableDocument.open(url, in: editor)
+            let native = try XCTUnwrap(editor.imageData())
+            let headless = try EditableDocument.renderPNG(url)
+            XCTAssertEqual(headless, native, "PNG mismatch for \(name)")
+        }
+    }
+
     func testNativeSaveAndReopen() throws {
         let root = try temporaryDirectory()
         for name in ["arrow", "styles"] {
