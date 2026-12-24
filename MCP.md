@@ -42,6 +42,7 @@ Supply an absolute unused path ending in `.capture` on first save or to create a
 | `save_document` | `documentID`, `revision`, optional `path` | Save a session to a new package or update the current one |
 | `close_document` | `documentID`, `revision` | Discard the session, including unsaved changes |
 | `open_image` | `path` | Decode a local image into a new visible document |
+| `compare_images` | `beforePath`, `afterPath` | Create a windowless comparison from two absolute local image or `.capture` paths. Images share one top-aligned background at original resolution. Labels and annotations remain editable. Use `save_document` with a new path to keep it. |
 | `replace_source_image` | `documentID`, `revision`, `path`, optional `fitToWidth` | Replace source pixels from an absolute local path in one undo step |
 | `inspect_document` | `documentID` | Document state and annotation IDs/properties |
 | `preview_document` | `documentID` | PNG plus revision and coordinate mapping |
