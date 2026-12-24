@@ -73,6 +73,30 @@ extension AnnotationDocumentState {
         revisionDidChange?(revisionID)
     }
 
+    public enum SourceError: LocalizedError {
+        case noImage
+        case dimensionMismatch(expected: CGSize, actual: CGSize)
+
+        public var errorDescription: String? {
+            switch self {
+            case .noImage: return "Open an image before replacing its source."
+            case let .dimensionMismatch(expected, actual):
+                return "Choose an image exactly \(Int(expected.width)) × \(Int(expected.height)) pixels. "
+                    + "The selected image is \(Int(actual.width)) × \(Int(actual.height)) pixels."
+            }
+        }
+    }
+
+    /// Only pixels change. The original image coordinate system and annotation identities stay intact.
+    public func replaceSourceImage(_ pixels: CGImage) throws {
+        guard hasImage else { throw SourceError.noImage }
+        let size = CGSize(width: pixels.width, height: pixels.height)
+        guard imageSize == size else { throw SourceError.dimensionMismatch(expected: imageSize, actual: size) }
+        recordUndoSnapshot()
+        baseCGImage = pixels
+        baseImage = NSImage(cgImage: pixels, size: size)
+    }
+
     public func addAnnotation(_ annotation: Annotation, select: Bool = true) {
         recordUndoSnapshot()
         annotations.append(annotation)

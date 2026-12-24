@@ -42,6 +42,7 @@ Supply an absolute unused path ending in `.capture` on first save or to create a
 | `save_document` | `documentID`, `revision`, optional `path` | Save a session to a new package or update the current one |
 | `close_document` | `documentID`, `revision` | Discard the session, including unsaved changes |
 | `open_image` | `path` | Decode a local image into a new visible document |
+| `replace_source_image` | `documentID`, `revision`, `path` | Replace source pixels from an absolute local path in one undo step |
 | `inspect_document` | `documentID` | Document state and annotation IDs/properties |
 | `preview_document` | `documentID` | PNG plus revision and coordinate mapping |
 | `add_annotation` | `documentID`, `revision`, `kind`, `properties` | Add an arrow, rectangle, ellipse, freehand highlight, numbered step or text box; return its ID |
@@ -78,6 +79,8 @@ imageY = originY + previewY * imagePixelsPerPreviewPixelY
 ```
 
 The mapping fields are returned in `preview`. The PNG has no selection handles or other window decorations.
+
+Use `replace_source_image` on visible or windowless documents to refresh a screenshot. The new image must match `imageSize` in pixels after orientation, even when annotations extend the canvas. A mismatch returns `dimension_mismatch` without changing the revision. Annotation IDs, styles, positions and the save destination stay unchanged. Preview before saving or exporting. Any blur or markings baked into the old source are gone and may need to be reapplied.
 
 Crop is clipped to the full canvas, including annotations outside the image. Blur is clipped to the original image. Blur edits underlying pixels rather than creating a movable object. Crop flattens visible annotations, clears their IDs, and resets the image origin. Undo restores the previous pixels and editable annotations.
 

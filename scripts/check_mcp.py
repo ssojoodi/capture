@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
                          'elicitation': {'form': {}, 'url': {}}})
         assert client.rpc('ping', {}) == {}
         names = {t['name'] for t in client.rpc('tools/list', {})['tools']}
-        assert len(names) == 17 and {'blur_region', 'preview_document', 'copy_image'} <= names
+        assert len(names) == 18 and {'blur_region', 'preview_document', 'copy_image'} <= names
         client.tool('open_image', {'path': 42}, error='invalid_arguments')
         client.tool('list_documents', {'unexpected': True}, error='invalid_arguments')
         client.tool('unknown_tool', {}, error='unknown_tool')
@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
                           'CaptureFixtureFolder': str(lazy_folder)}, output)
         lazy = Client(executable=str(bundled_helper), socket_directory=None, bufsize=0)
         assert lazy.rpc('ping', {}) == {}
-        assert len(lazy.rpc('tools/list', {})['tools']) == 17
+        assert len(lazy.rpc('tools/list', {})['tools']) == 18
         assert not (lazy_folder / 'launches').exists(), 'Initialize/ping/list must not launch the app'
         lazy.tool('unknown_tool', error='unknown_tool')
         lazy.tool('open_image', {'path': 42}, error='invalid_arguments')
@@ -189,7 +189,32 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         marker['number'] = 12
         marked, _ = lazy.tool('add_annotation', dict(current(edited), kind='step', properties=marker))
         saved, _ = lazy.tool('save_document', dict(current(marked), path=path))
+        replacement = str(lazy_folder / 'replacement.png')
+        lazy.tool('replace_source_image', dict(current(marked), path=replacement), error='stale_revision')
+        wrong = str(Path('Format/examples/styles.capture/source.png').resolve())
+        lazy.tool('replace_source_image', dict(current(saved), path=wrong), error='dimension_mismatch')
+        def preview(session):
+            _, result = lazy.tool('preview_document', {'documentID': session['documentID']})
+            return base64.b64decode(result['content'][1]['data'])
+        before = preview(saved)
+        replaced, _ = lazy.tool('replace_source_image', dict(current(saved), path=replacement))
+        assert replaced['annotations'] == marked['annotations']
+        after = preview(replaced)
+        assert before != after and saved['revision'] != replaced['revision']
+        restored, _ = lazy.tool('undo', current(replaced))
+        assert preview(restored) == before
+        redone, _ = lazy.tool('redo', current(restored))
+        assert preview(redone) == after
+        saved, _ = lazy.tool('save_document', current(redone))
         other, _ = lazy.tool('open_document', {'path': path})
+        assert other['annotations'] == marked['annotations']
+        assert preview(other) == after
+        review = Path('artifacts/verification/replace-source') / folder.name
+        review.mkdir(parents=True)
+        (review / 'before.png').write_bytes(before)
+        (review / 'after.png').write_bytes(after)
+        shutil.copytree(path, review / 'replaced.capture')
+        print('PASS: source replacement preserves editable steps and arrows and rejects stale or resized input')
         assert other['annotations'][1]['properties']['number'] == 12
         assert other['annotations'][0]['annotationID'] == edited['annotationID']
         changed, _ = lazy.tool('update_annotation', dict(current(other), annotationID=edited['annotationID'],
@@ -214,7 +239,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         wait_for(lambda: not socket.exists())
         lazy.tool('list_documents', error='connection_unavailable')
         lazy.tool('list_documents', error='connection_unavailable')
-        assert lazy.rpc('ping', {}) == {} and len(lazy.rpc('tools/list', {})['tools']) == 17
+        assert lazy.rpc('ping', {}) == {} and len(lazy.rpc('tools/list', {})['tools']) == 18
         assert (lazy_folder / 'launches').read_text() == '1', 'Quit must not trigger another launch'
         print('PASS: discovery and invalid calls leave app closed; concurrent first calls launch once; existing app reuse and explicit quit respected')
 

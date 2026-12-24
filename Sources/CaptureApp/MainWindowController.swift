@@ -581,6 +581,31 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         }
     }
 
+    @objc func replaceSourceImage(_ sender: Any?) {
+        guard state.hasImage else { return }
+        canvasView.commitTextEditing()
+        let panel = NSOpenPanel()
+        panel.title = "Replace Source Image"
+        panel.prompt = "Replace"
+        panel.allowedContentTypes = [.jpeg, .png, .tiff, .bmp, .gif]
+        panel.message = "Choose a \(Int(state.imageSize.width)) × \(Int(state.imageSize.height)) pixel image. "
+            + "Annotations stay in place. Any blur applied to the old image will be lost."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try replaceSource(at: url) }
+        catch {
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t replace source image"
+            alert.informativeText = (error as? AgentError)?.message ?? error.localizedDescription
+            alert.runModal()
+        }
+    }
+
+    func replaceSource(at url: URL) throws {
+        try state.replaceSourceImage(LocalImage.pixels(at: url))
+        canvasView.needsDisplay = true
+        statusLabel.stringValue = "Replaced source with \(url.lastPathComponent)"
+    }
+
     // Text editors handle paste first; the window handles image paste otherwise.
     @objc func paste(_ sender: Any?) {
         pasteImage(sender)
@@ -719,6 +744,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             return canvasView.canChangeSize
         }
         if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
+        if menuItem.action == #selector(replaceSourceImage(_:)) {
+            return state.hasImage && !canvasView.isAgentBusy
+        }
         if menuItem.action == #selector(shareImage(_:)) {
             return state.hasImage && shareSession == nil
         }

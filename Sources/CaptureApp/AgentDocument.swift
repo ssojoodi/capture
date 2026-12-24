@@ -40,18 +40,7 @@ final class AgentDocument {
         }
     }
     static func image(at path: String) throws -> NSImage {
-        let url = try fileURL(path)
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = props[kCGImagePropertyPixelWidth] as? NSNumber,
-              let height = props[kCGImagePropertyPixelHeight] as? NSNumber else {
-            throw AgentError("unsupported_image", "Cannot read this local image.")
-        }
-        try checkSize(CGSize(width: width.doubleValue, height: height.doubleValue))
-        // Honor orientation, while keeping full source resolution.
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: max(width.intValue, height.intValue)]
-        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { throw AgentError("unsupported_image", "Image decoding failed.") }
+        let cg = try LocalImage.pixels(at: fileURL(path))
         return NSImage(cgImage: cg, size: CGSize(width: cg.width, height: cg.height))
     }
     static func fileURL(_ path: String) throws -> URL {
@@ -74,6 +63,12 @@ final class AgentDocument {
             guard args["revision"] as? String == revision else { throw AgentError("stale_revision", "Document changed. Inspect it again before retrying.") }
         }
         switch method {
+        case "replace_source_image":
+            let url = try Self.fileURL(args["path"] as! String)
+            do { try state.replaceSourceImage(LocalImage.pixels(at: url)) }
+            catch let error as AnnotationDocumentState.SourceError {
+                throw AgentError("dimension_mismatch", error.localizedDescription)
+            }
         case "close_document" where windowless:
             return ["closed": id]
         case "save_document" where windowless:
@@ -314,5 +309,23 @@ final class AgentDocument {
             "originY": state.imageSize.height - bounds.maxY, "imagePixelsPerPreviewPixelX": bounds.width / CGFloat(width), "imagePixelsPerPreviewPixelY": bounds.height / CGFloat(height)]
         result["imagePNG"] = png.base64EncodedString()
         return result
+    }
+}
+
+/// Decode the same upright pixel grid for the editor and agent commands.
+enum LocalImage {
+    static func pixels(at url: URL) throws -> CGImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = props[kCGImagePropertyPixelWidth] as? NSNumber,
+              let height = props[kCGImagePropertyPixelHeight] as? NSNumber else {
+            throw AgentError("unsupported_image", "Cannot read this local image.")
+        }
+        try AgentDocument.checkSize(CGSize(width: width.doubleValue, height: height.doubleValue))
+        // Honor orientation, while keeping full source resolution.
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: max(width.intValue, height.intValue)]
+        guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { throw AgentError("unsupported_image", "Image decoding failed.") }
+        return cg
     }
 }

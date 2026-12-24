@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import XCTest
 import CaptureCore
 
@@ -32,6 +32,48 @@ final class CaptureDocumentTests: XCTestCase {
         XCTAssertThrowsError(try EditableDocument.open(url, in: state))
         XCTAssertEqual(state.revisionID, revision)
         XCTAssertEqual(state.annotations.map(\.id), ids)
+    }
+
+    func testReplaceSourcePreservesMarksAndSavesOnlyNewPixels() throws {
+        let state = AnnotationDocumentState()
+        let root = try temporaryDirectory()
+        try FileManager.default.copyItem(at: fixture("styles"), to: root.appendingPathComponent("edit.capture"))
+        let url = root.appendingPathComponent("edit.capture")
+        let file = try EditableDocument.open(url, in: state)
+        let original = try CapturePackage(reading: url)
+        let originalExport = try XCTUnwrap(state.imageData())
+        let selected = state.annotations[0].id
+        state.selectedAnnotationID = selected
+        let before = state.revisionID
+        func pixels(_ width: Int) throws -> CGImage {
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: 96, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(NSColor.black.cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: 96))
+            return try XCTUnwrap(context.makeImage())
+        }
+        XCTAssertThrowsError(try state.replaceSourceImage(pixels(175)))
+        XCTAssertEqual(state.revisionID, before)
+        XCTAssertFalse(state.canUndo)
+        XCTAssertEqual(state.imageData(), originalExport)
+        try state.replaceSourceImage(pixels(176))
+        XCTAssertNotEqual(state.revisionID, before)
+        XCTAssertEqual(state.selectedAnnotationID, selected)
+        let replaced = try XCTUnwrap(state.imageData())
+        XCTAssertNotEqual(replaced, originalExport)
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual(state.imageData(), originalExport)
+        XCTAssertEqual(state.revisionID, before)
+        XCTAssertTrue(state.redo())
+        XCTAssertEqual(state.imageData(), replaced)
+        try file.save(state)
+        let saved = try CapturePackage(reading: url)
+        XCTAssertEqual(saved.document, original.document)
+        XCTAssertNotEqual(saved.sourcePNG, original.sourcePNG)
+        XCTAssertEqual(try EditableDocument.renderPNG(url), replaced)
+        XCTAssertTrue(state.undo())
+        try file.save(state)
+        XCTAssertEqual(try EditableDocument.renderPNG(url), originalExport)
     }
 
     func testCommittedCropReplacesPackageSource() throws {

@@ -76,6 +76,17 @@ enum WindowChecks {
         try state.imageData()!.write(to: reference)
         precondition(controller.writeEditable(to: url))
         let id = state.annotations[0].id
+        let revision = state.revisionID
+        let replacement = root.appendingPathComponent("replacement.png")
+        try state.imageData()!.write(to: replacement)
+        try controller.replaceSource(at: replacement)
+        precondition(controller.window!.isDocumentEdited && state.annotations.first?.id == id)
+        controller.undo(nil)
+        precondition(state.revisionID == revision && !controller.window!.isDocumentEdited)
+        controller.redo(nil)
+        controller.save(nil)
+        precondition(controller.window!.representedURL?.path == url.path && !controller.window!.isDocumentEdited)
+        precondition(controller.openDroppedFile(url))
         state.selectedAnnotationID = id
         state.deleteSelectedAnnotation()
         controller.save(nil)
