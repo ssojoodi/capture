@@ -4,10 +4,6 @@
 
 Always create and switch to a new branch before starting a feature or bug fix. Choose a descriptive branch name. If the name is unclear, ask the user. Never implement features or fixes directly on `master`.
 
-## Trello workflow
-
-Track features and bugs on the Sojoodi Apps Trello board. Search for an existing `[Capture]` card before creating one. Read its acceptance criteria and dependencies before implementation. Put new ideas in Backlog, move active work to In Progress and move verified changes to Review. Link the card in the PR. Leave Done for accepted work.
-
 ## Product Direction
 
 Capture is a native macOS visual communication tool for developers and coding agents. Read [PRODUCT.md](PRODUCT.md) for the product direction. Preserve fast manual annotation and keep agent access local and opt-in.
