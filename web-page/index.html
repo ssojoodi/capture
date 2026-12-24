@@ -448,6 +448,20 @@
         font-size: 15px;
       }
 
+      .workflow-preview {
+        max-width: 640px;
+        margin: 24px auto 0;
+        text-align: center;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      .workflow-preview a {
+        color: var(--blue-deep);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
       .footer-cta {
         display: grid;
         grid-template-columns: 72px minmax(0, 1fr) auto;
@@ -817,6 +831,13 @@
               <p>Send the finished image to the clipboard or save it as PNG.</p>
             </article>
           </div>
+
+          <p class="workflow-preview">
+            <strong>Coming next</strong> · Save your annotations in a .capture
+            document. When the UI changes, use <strong>Replace Source Image</strong>
+            to swap in a new screenshot and keep your annotations in place.
+            <a href="release-notes.html">See what’s coming</a>
+          </p>
         </div>
       </section>
 
