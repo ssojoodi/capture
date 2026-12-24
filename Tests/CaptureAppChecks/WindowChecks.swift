@@ -61,6 +61,42 @@ enum WindowChecks {
         precondition(remaining.isEmpty, "Expected all unsaved-change prompts")
     }
 
+    static func runEditableChecks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("example.capture")
+        let state = AnnotationDocumentState()
+        let controller = MainWindowController(toolDefaults: freshToolDefaults(), state: state)
+        controller.showWindow(nil)
+        let fixture = URL(fileURLWithPath: "Format/examples/styles.capture")
+        precondition(controller.openDroppedFile(fixture))
+        let reference = URL(fileURLWithPath: "artifacts/verification/native-styles.png")
+        try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try state.imageData()!.write(to: reference)
+        precondition(controller.writeEditable(to: url))
+        let id = state.annotations[0].id
+        state.selectedAnnotationID = id
+        state.deleteSelectedAnnotation()
+        controller.save(nil)
+        precondition(controller.openDroppedFile(url))
+        precondition(state.annotations.count == 3 && state.annotation(with: id) == nil)
+        controller.selectTool(NSToolbarItem(itemIdentifier: .init("step")))
+        let view = canvas(in: controller.window!)
+        for x in [view.bounds.midX - 60, view.bounds.midX + 60] {
+            let location = view.convert(CGPoint(x: x, y: view.bounds.midY), to: nil)
+            view.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: location, modifierFlags: [], timestamp: 0,
+                windowNumber: controller.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+        }
+        precondition(state.annotations.compactMap { ($0 as? StepAnnotation)?.number } == [1, 2])
+        controller.save(nil)
+        precondition(controller.openDroppedFile(url))
+        precondition(state.nextStepNumber == 3)
+        try state.imageData()!.write(to: reference.deletingLastPathComponent().appendingPathComponent("steps.png"))
+        controller.close()
+        print("PASS: native editable open, save copy, edit, save and reopen")
+    }
+
     static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
@@ -90,6 +126,7 @@ enum WindowChecks {
                 runCenteredRenderingChecks()
                 runTextClickAwayChecks()
                 runTextBackgroundChecks()
+                try! runEditableChecks()
                 if ProcessInfo.processInfo.environment["CAPTURE_RELEASE_SCREENSHOT"] == "1" {
                     captureReleasePreview()
                 }
@@ -282,7 +319,7 @@ enum WindowChecks {
         let sizeIndex = identifiers.firstIndex(of: "thickness")!
         precondition(Array(identifiers[sizeIndex...sizeIndex + 2]) == ["thickness", "color", "textBackground"])
         let buttons = window.toolbar!.items.compactMap { $0.view as? ShortcutToolButton }
-        precondition(buttons.count == 18 && buttons.allSatisfy { !$0.showsShortcut })
+        precondition(buttons.count == 19 && buttons.allSatisfy { !$0.showsShortcut })
         func flags(_ modifiers: NSEvent.ModifierFlags, in target: NSWindow) {
             app.sendEvent(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: modifiers,
                 timestamp: 0, windowNumber: target.windowNumber, context: nil, characters: "",
@@ -308,7 +345,7 @@ enum WindowChecks {
         precondition(app.sendAction(overflowEllipse.action!, to: overflowEllipse.target, from: overflowEllipse))
         precondition(state.selectedTool == .ellipse && overflowEllipse.state == .on)
         window.setContentSize(NSSize(width: 1120, height: 780))
-        for (tool, code, character) in [(Tool.arrow, UInt16(0), "å"), (.text, 17, "†"), (.ellipse, 14, "´"), (.rectangle, 15, "®"), (.blur, 11, "∫"), (.crop, 8, "ç")] {
+        for (tool, code, character) in [(Tool.arrow, UInt16(0), "å"), (.text, 17, "†"), (.step, 45, "˜"), (.ellipse, 14, "´"), (.rectangle, 15, "®"), (.blur, 11, "∫"), (.crop, 8, "ç")] {
             press(character, code: code)
             precondition(state.selectedTool == tool, "Option must use the base letter, not the resulting special character")
             precondition(window.toolbar!.selectedItemIdentifier!.rawValue == tool.rawValue)

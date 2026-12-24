@@ -14,12 +14,14 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private weak var sizeControl: NSSegmentedControl?
     private var keyMonitor: Any?
     private var sourceURL: URL?
+    private var editable: EditableDocument?
+    private static let packageType = UTType(exportedAs: "com.sojoodi.capture.document", conformingTo: .package)
     private var sourceFormat: RasterImageFormat?
     private var savedRevisionID: UUID?
     private weak var shareSession: PNGShareSession?
     var onWindowClosed: ((MainWindowController) -> Void)?
     private static let toolShortcuts: [Tool: String] = [
-        .highlighter: "h", .arrow: "a", .text: "t", .ellipse: "e", .rectangle: "r", .blur: "b", .crop: "c"
+        .step: "n", .highlighter: "h", .arrow: "a", .text: "t", .ellipse: "e", .rectangle: "r", .blur: "b", .crop: "c"
     ]
     private static let shortcutHints: [NSToolbarItem.Identifier: String] = [
         .init(Tool.select.rawValue): "Esc",
@@ -70,6 +72,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             ToolbarSpec(identifier: ToolbarID.zoomFit, label: "Fit", symbol: "arrow.up.left.and.down.right.magnifyingglass", action: #selector(zoomToFit(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.select.rawValue), label: "Select", symbol: "cursorarrow", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.arrow.rawValue), label: "Arrow", symbol: "arrow.up.right", action: #selector(selectTool(_:))),
+            ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.step.rawValue), label: "Step", symbol: "1.circle.fill", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.highlighter.rawValue), label: "Highlighter", symbol: "highlighter", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.text.rawValue), label: "Text", symbol: "textformat", action: #selector(selectTool(_:))),
             ToolbarSpec(identifier: NSToolbarItem.Identifier(Tool.blur.rawValue), label: "Blur", symbol: "drop", action: #selector(selectTool(_:))),
@@ -195,6 +198,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
                 self.canvasView.setSpacePanEnabled(true)
                 return nil
             }
+            if shortcutModifiers.isEmpty && event.charactersIgnoringModifiers?.lowercased() == "n" {
+                self.activateTool(.step)
+                return nil
+            }
             if shortcutModifiers == .option,
                let key = event.characters(byApplyingModifiers: [])?.lowercased() {
                 if let tool = Self.toolShortcuts.first(where: { $0.value == key })?.key {
@@ -293,6 +300,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             .space,
             NSToolbarItem.Identifier(Tool.select.rawValue),
             NSToolbarItem.Identifier(Tool.arrow.rawValue),
+            NSToolbarItem.Identifier(Tool.step.rawValue),
             NSToolbarItem.Identifier(Tool.highlighter.rawValue),
             NSToolbarItem.Identifier(Tool.text.rawValue),
             NSToolbarItem.Identifier(Tool.blur.rawValue),
@@ -565,11 +573,11 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
 
     @objc func openImage(_ sender: Any?) {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.jpeg, .png, .tiff, .bmp, .gif]
+        panel.allowedContentTypes = [.jpeg, .png, .tiff, .bmp, .gif, Self.packageType]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        if panel.runModal() == .OK, let url = panel.url, let image = NSImage(contentsOf: url) {
-            _ = replaceWithImage(image, sourceURL: url, message: "Opened \(url.lastPathComponent)")
+        if panel.runModal() == .OK, let url = panel.url {
+            _ = openDroppedFile(url)
         }
     }
 
@@ -710,6 +718,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             menuItem.state = canvasView.canChangeSize && canvasView.selectedSizePreset?.rawValue == menuItem.tag ? .on : .off
             return canvasView.canChangeSize
         }
+        if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
         if menuItem.action == #selector(shareImage(_:)) {
             return state.hasImage && shareSession == nil
         }
@@ -786,7 +795,53 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         return true
     }
 
-    private func openDroppedFile(_ url: URL) -> Bool {
+    @objc func saveEditable(_ sender: Any?) {
+        _ = saveEditableAs()
+    }
+
+    private func saveEditableAs() -> Bool {
+        canvasView.commitTextEditing()
+        guard state.hasImage else { return false }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [Self.packageType]
+        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? "annotation") + ".capture"
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        return writeEditable(to: url)
+    }
+
+    func writeEditable(to url: URL) -> Bool {
+        do {
+            if let editable, editable.url.standardizedFileURL == url.standardizedFileURL {
+                try editable.save(state)
+            } else {
+                editable = try EditableDocument.create(url, from: state)
+            }
+            sourceURL = url
+            sourceFormat = nil
+            savedRevisionID = state.revisionID
+            updateDocumentPresentation()
+            statusLabel.stringValue = "Saved \(url.lastPathComponent)"
+            return true
+        } catch {
+            presentSaveError("Could not save editable document. \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    func openDroppedFile(_ url: URL) -> Bool {
+        if url.pathExtension == "capture" {
+            guard confirmDiscardOrSaveChanges() else { return false }
+            do {
+                editable = try EditableDocument.open(url, in: state)
+                sourceURL = url
+                sourceFormat = nil
+                finishLoading("Opened \(url.lastPathComponent)")
+                return true
+            } catch {
+                presentSaveError("Could not open \(url.lastPathComponent). \(error.localizedDescription)")
+                return false
+            }
+        }
         guard let image = NSImage(contentsOf: url) else {
             statusLabel.stringValue = "Could not open \(url.lastPathComponent)"
             return false
@@ -797,7 +852,12 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func load(image: NSImage, sourceURL: URL?, message: String) {
         self.sourceURL = sourceURL
         sourceFormat = sourceURL.flatMap(RasterImageFormat.init(url:))
+        editable = nil
         state.load(image: image)
+        finishLoading(message)
+    }
+
+    private func finishLoading(_ message: String) {
         savedRevisionID = state.revisionID
         canvasView.toolDidChange()
         canvasView.zoomToFit()
@@ -812,6 +872,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             statusLabel.stringValue = "Nothing to save"
             return false
         }
+        if let editable { return !hasUnsavedChanges || writeEditable(to: editable.url) }
         guard let sourceURL, let sourceFormat else {
             return saveAsCurrentImage()
         }
@@ -823,6 +884,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func saveAsCurrentImage() -> Bool {
+        if editable != nil { return saveEditableAs() }
         canvasView.commitTextEditing()
         guard state.hasImage else {
             statusLabel.stringValue = "Nothing to save"
@@ -892,10 +954,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         case .alertFirstButtonReturn:
             return saveCurrentImage() ? .proceed : .cancel
         case .alertSecondButtonReturn:
-            if remainingAtQuit == nil {
-                savedRevisionID = state.revisionID
-                updateDocumentPresentation()
-            }
+            // Replacement may still fail. Only a successful load or save changes the saved revision.
             return .proceed
         case NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertFirstButtonReturn.rawValue + 3) where canDiscardAll:
             return .discardAll

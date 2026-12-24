@@ -15,12 +15,14 @@ Persistent product constraints:
 - Elegant light-mode UI.
 - Fast and minimal over feature-rich.
 - Core workflow: open or paste image, annotate quickly, crop if needed, copy flattened image or export PNG (or JPEG with an image-matched background).
-- Plan for an open, versioned `.capture` format. Agree on the specification before implementation. Keep the document model and rendering shared across native, CLI and MCP workflows.
+- Keep the [open document specification](Format/README.md), schema and examples in sync with format changes. Keep the document model and rendering shared across native, CLI and MCP workflows.
 - No screenshot capture feature unless explicitly planned later.
 
 ## Iteration Planning Convention
 
-Each implementation iteration must have a dedicated planning document in `docs/`.
+Each implementation iteration must have a dedicated local planning document in `docs/`. Keep plans, design drafts and milestone walkthroughs in this ignored directory. Never force-add them to Git.
+
+Commit durable product guidance, specifications, examples and regression tests. Fold reusable instructions into the README or the relevant reference guide before retiring a draft.
 
 Filename format:
 
@@ -62,7 +64,7 @@ Expected goal milestones:
 - Run `xcrun xcodebuild -project Capture.xcodeproj -scheme Capture -destination 'platform=macOS' -derivedDataPath .build/DerivedData CODE_SIGNING_ALLOWED=NO test`.
 - Launch the built `Capture.app`.
 - Capture a verification screenshot under `artifacts/verification/`.
-- Commit the plan and implementation with short, meaningful commit messages.
+- Commit the implementation, tests and durable documentation with short, meaningful commit messages.
 - Confirm the working tree is clean before completing the goal.
 
 ## Current Architecture Notes

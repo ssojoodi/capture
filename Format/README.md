@@ -1,4 +1,4 @@
-# Capture document format, version 1
+# Capture document format, version 1 (draft)
 
 This specification, schema and fixtures are available under the [MIT license](../LICENSE). Anyone can author or implement the format independently of Capture. The format describes editable marks on an image. App menus, Finder registration, CLI and MCP support are separate work.
 
@@ -23,7 +23,7 @@ This specification, schema and fixtures are available under the [MIT license](..
 
 3. Change the arrow tip by editing only `end`. Commit both files initially and review the JSON diff for later edits.
 
-The [arrow example](examples/arrow.capture) points from outside the left edge to the blue dot on a 176 × 96 image. The [styles example](examples/styles.capture) shows a yellow highlight inside a blue rectangle, a red ellipse around the dot and a white label on a dark background. An empty annotations array is valid.
+The [steps example](examples/steps.capture) places two numbered badges beside the dot. The [arrow example](examples/arrow.capture) points from outside the left edge to the blue dot on a 176 × 96 image. The [styles example](examples/styles.capture) shows a yellow highlight inside a blue rectangle, a red ellipse around the dot and a white label on a dark background. An empty annotations array is valid.
 
 ## Package rules
 
@@ -41,9 +41,10 @@ Draw up to 4,096 annotations in array order, back to front. Preserve each UUID a
 
 | Type | Geometry and appearance |
 | --- | --- |
+| step | Circular badge with a centered integer (1–999), center point and diameter (12–512 pixels). Use contrasting digits and a white rim. |
 | arrow | Distinct start and end points. The filled arrowhead points to end. Stroke width controls shaft and head scale. |
 | rectangle, ellipse | Unfilled outline centered on the boundary of the given box. |
-| highlight | A continuous round stroke through the ordered points at 35% of the supplied alpha. |
+| highlight | A dot for one point, otherwise a continuous round stroke through the ordered points at 35% of the supplied alpha. |
 | text | Center and wrap plain text within bounds on the background color. Use transparent black for no background. Use bold system sans at the requested pixel size with local glyph fallback. |
 
 Do not download fonts. A font name field is invalid in v1. Preserve Unicode text, including newlines. Geometry, order, content and styles must survive a round trip. Exact glyphs, antialiasing and arrow contours can vary across renderers. Compare pixels only with matching renderer, fonts and environment.

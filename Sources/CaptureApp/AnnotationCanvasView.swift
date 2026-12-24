@@ -161,7 +161,7 @@ final class AnnotationCanvasView: NSView {
             else { cursor = isSpacePanEnabled ? .openHand : .arrow }
         case .text:
             cursor = .iBeam
-        case .arrow, .blur, .crop, .rectangle, .ellipse, .highlighter:
+        case .step, .arrow, .blur, .crop, .rectangle, .ellipse, .highlighter:
             cursor = .crosshair
         }
         addCursorRect(bounds, cursor: cursor)
@@ -428,7 +428,7 @@ final class AnnotationCanvasView: NSView {
         let rawPoint = imagePoint(for: event.locationInWindow)
         interaction = .idle
 
-        if state.selectedTool != .highlighter,
+        if state.selectedTool != .step, state.selectedTool != .highlighter,
            let selected = state.annotation(with: state.selectedAnnotationID),
            let handle = AnnotationSelectionGeometry.hitHandle(at: rawPoint, annotation: selected, hitRadius: 10 / max(zoom, 0.01)) {
             interaction = .resizing(annotation: selected, handle: handle, didRecordUndo: false)
@@ -453,6 +453,10 @@ final class AnnotationCanvasView: NSView {
 
         let point = rawPoint.clamped(to: state.selectedTool == .crop ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize))
         switch state.selectedTool {
+        case .step:
+            guard let number = state.nextStepNumber else { statusHandler?("All step numbers are in use"); return }
+            state.addAnnotation(StepAnnotation(center: rawPoint, number: number, diameter: drawingSize.textSize, color: currentColor), select: false)
+            statusHandler?("Added step \(number)")
         case .highlighter:
             interaction = .creatingAnnotation(start: rawPoint, annotation: HighlightAnnotation(points: [rawPoint], color: currentColor, strokeWidth: drawingSize.lineThickness * 3))
         case .arrow:
@@ -703,9 +707,13 @@ final class AnnotationCanvasView: NSView {
         return ViewportTransform(zoom: zoom, imageOrigin: imageOrigin).imagePoint(forViewPoint: local)
     }
 
+    func viewPoint(forImagePoint point: CGPoint) -> CGPoint {
+        ViewportTransform(zoom: zoom, imageOrigin: imageOrigin).viewPoint(forImagePoint: point)
+    }
+
     private func viewRect(forImageRect imageRect: CGRect) -> CGRect {
         let normalized = imageRect.normalized
-        let origin = ViewportTransform(zoom: zoom, imageOrigin: imageOrigin).viewPoint(forImagePoint: normalized.origin)
+        let origin = viewPoint(forImagePoint: normalized.origin)
         return CGRect(x: origin.x, y: origin.y, width: normalized.width * zoom, height: normalized.height * zoom)
     }
 
@@ -754,6 +762,7 @@ final class AnnotationCanvasView: NSView {
 
     var selectedColor: NSColor {
         switch state.annotation(with: state.selectedAnnotationID) {
+        case let step as StepAnnotation: return step.color
         case let text as TextAnnotation: return text.textColor
         case let arrow as ArrowAnnotation: return arrow.color
         case let highlight as HighlightAnnotation: return highlight.color
@@ -766,6 +775,7 @@ final class AnnotationCanvasView: NSView {
     var selectedSizePreset: SizePreset? {
         let thickness: CGFloat
         switch state.annotation(with: state.selectedAnnotationID) {
+        case let step as StepAnnotation: return SizePreset.allCases.first { $0.textSize == step.diameter }
         case let highlight as HighlightAnnotation: thickness = highlight.strokeWidth / 3
         case let text as TextAnnotation:
             return SizePreset.allCases.first { $0.textSize == text.fontSize }
@@ -792,7 +802,8 @@ final class AnnotationCanvasView: NSView {
         toolDefaults.set(preset.rawValue, forKey: "Capture.toolSize")
         let selectedIsText = state.annotation(with: state.selectedAnnotationID) is TextAnnotation
         let selectedIsHighlight = state.annotation(with: state.selectedAnnotationID) is HighlightAnnotation
-        let size = selectedIsText ? preset.textSize : preset.lineThickness * (selectedIsHighlight ? 3 : 1)
+        let selectedIsStep = state.annotation(with: state.selectedAnnotationID) is StepAnnotation
+        let size = selectedIsText || selectedIsStep ? preset.textSize : preset.lineThickness * (selectedIsHighlight ? 3 : 1)
         if state.applyThicknessToSelected(size) {
             repositionActiveTextEditor()
             if selectedIsText {

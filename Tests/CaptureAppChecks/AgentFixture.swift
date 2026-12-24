@@ -4,6 +4,34 @@ import CaptureCore
 /// Runs a real app delegate/server with isolated preferences, never enabling the installed app.
 @main
 enum AgentFixture {
+    /// Drive the same selection and drag path a reviewer uses, with no global input events.
+    static func review(_ folder: URL, revise: Bool) throws {
+        let state = AnnotationDocumentState()
+        let controller = MainWindowController(state: state)
+        controller.showWindow(nil)
+        let window = controller.window!
+        window.layoutIfNeeded()
+        precondition(controller.openDroppedFile(folder.appendingPathComponent("toolbar.capture")))
+        if revise {
+            let canvas = window.contentView!.subviews.compactMap { $0 as? AnnotationCanvasView }.first!
+            let step = state.annotations[1] as! StepAnnotation
+            let center = step.center
+            func event(_ type: NSEvent.EventType, dx: CGFloat) -> NSEvent {
+                let p = canvas.viewPoint(forImagePoint: CGPoint(x: center.x + dx, y: center.y))
+                return NSEvent.mouseEvent(with: type, location: canvas.convert(p, to: nil), modifierFlags: [],
+                    timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            }
+            canvas.mouseDown(with: event(.leftMouseDown, dx: 0))
+            canvas.mouseDragged(with: event(.leftMouseDragged, dx: 115))
+            canvas.mouseUp(with: event(.leftMouseUp, dx: 115))
+            precondition(abs(step.center.x - 465) < 0.01)
+            controller.save(nil)
+        } else {
+            try state.imageData()!.write(to: folder.appendingPathComponent("native.png"))
+        }
+        controller.close()
+    }
+
     static func main() {
         // A temporary app bundle exercises Launch Services without touching installed Capture.
         let bundledFolder = Bundle.main.object(forInfoDictionaryKey: "CaptureFixtureFolder") as? String
@@ -40,6 +68,7 @@ enum AgentFixture {
             let controllers = app.windows.compactMap { $0.windowController as? MainWindowController }
             let controller = controllers.first { $0.agentDocument.id == value["documentID"] }
             switch value["action"] {
+            case "review", "render": try! review(folder, revise: value["action"] == "review")
             case "toggle": delegate.toggleAgentControl(nil)
             case "user_edit": controller?.agentDocument.state.addAnnotation(RectangleAnnotation(bounds: CGRect(x: 5, y: 5, width: 10, height: 10)))
             case "busy": if let window = controller?.window { window.beginSheet(NSWindow(contentRect: CGRect(x: 0, y: 0, width: 100, height: 80), styleMask: [.titled], backing: .buffered, defer: false)) }

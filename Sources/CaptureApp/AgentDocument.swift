@@ -5,7 +5,7 @@ import CaptureCore
 import CaptureAutomation
 #endif
 
-/// The adapter is owned by one window, and all calls execute on the app main thread.
+/// One live editor or windowless session. All calls execute on the app main thread.
 final class AgentDocument {
     let id = UUID().uuidString
     private(set) var revision = UUID().uuidString
@@ -14,6 +14,23 @@ final class AgentDocument {
     init(state: AnnotationDocumentState, pasteboard: NSPasteboard = .general) {
         self.state = state; self.pasteboard = pasteboard
     }
+    private var file: EditableDocument?
+    private var windowless = false
+
+    static func windowless(path: String, package: Bool) throws -> AgentDocument {
+        let state = AnnotationDocumentState()
+        let session = AgentDocument(state: state)
+        session.windowless = true
+        if package {
+            session.file = try EditableDocument.open(fileURL(path), in: state)
+        } else {
+            state.load(image: try image(at: path))
+        }
+        try checkSize(state.canvasBounds.size)
+        state.revisionDidChange = { [weak session] _ in session?.didChange() }
+        return session
+    }
+
     func didChange() { revision = UUID().uuidString }
     static let pixelLimit: CGFloat = 32_000_000
     static func checkSize(_ size: CGSize) throws {
@@ -42,7 +59,7 @@ final class AgentDocument {
         return URL(fileURLWithPath: path).standardizedFileURL
     }
     func summary(busy: Bool) -> [String: Any] {
-        ["documentID": id, "revision": revision, "busy": busy, "hasImage": state.hasImage,
+        ["documentID": id, "revision": revision, "windowless": windowless, "busy": busy, "hasImage": state.hasImage,
          "imageSize": ["width": state.imageSize.width, "height": state.imageSize.height],
          "canvasBounds": rectJSON(state.canvasBounds), "canUndo": state.canUndo, "canRedo": state.canRedo]
     }
@@ -57,6 +74,25 @@ final class AgentDocument {
             guard args["revision"] as? String == revision else { throw AgentError("stale_revision", "Document changed. Inspect it again before retrying.") }
         }
         switch method {
+        case "close_document" where windowless:
+            return ["closed": id]
+        case "save_document" where windowless:
+            if let path = args["path"] as? String {
+                let target = try Self.fileURL(path)
+                guard !FileManager.default.fileExists(atPath: target.path) else {
+                    throw AgentError("file_exists", "Choose an unused path or omit path to update the original.")
+                }
+                file = try EditableDocument.create(target, from: state)
+            } else if let file {
+                do { try file.save(state) }
+                catch EditableError.changed { throw AgentError("stale_file", "Reopen the changed document or save a copy.") }
+            } else {
+                throw AgentError("invalid_path", "Supply a .capture path on first save.")
+            }
+            didChange()
+            var saved = summary(busy: false)
+            saved["path"] = file?.url.path
+            return saved
         case "inspect_document": return inspect()
         case "preview_document": return try preview()
         case "add_annotation", "update_annotation":
@@ -97,6 +133,9 @@ final class AgentDocument {
             var url: URL?; var format: RasterImageFormat = .png
             if method == "export_image" {
                 url = try Self.fileURL(args["path"] as! String)
+                guard url!.deletingLastPathComponent().resolvingSymlinksInPath().pathExtension != "capture" else {
+                    throw AgentError("invalid_path", "Export outside a document package.")
+                }
                 switch url!.pathExtension.lowercased() {
                 case "png": break
                 case "jpg", "jpeg": format = .jpeg
@@ -132,11 +171,13 @@ final class AgentDocument {
         return annotation
     }
     private func kindOf(_ annotation: Annotation) -> String {
-        switch annotation { case is HighlightAnnotation: return "highlighter"; case is ArrowAnnotation: return "arrow"; case is TextAnnotation: return "text"; case is RectangleAnnotation: return "rectangle"; case is EllipseAnnotation: return "ellipse"; default: return "blur" }
+        switch annotation { case is StepAnnotation: return "step"; case is HighlightAnnotation: return "highlighter"; case is ArrowAnnotation: return "arrow"; case is TextAnnotation: return "text"; case is RectangleAnnotation: return "rectangle"; case is EllipseAnnotation: return "ellipse"; default: return "blur" }
     }
     private func describe(_ annotation: Annotation) -> [String: Any] {
         var props: [String: Any] = ["bounds": rectJSON(annotation.bounds)]
         switch annotation {
+        case let a as StepAnnotation:
+            props = ["center": pointJSON(a.center), "number": a.number, "diameter": a.diameter, "color": colorJSON(a.color)]
         case let a as HighlightAnnotation: props = ["points": a.points.map(pointJSON), "color": colorJSON(a.color), "strokeWidth": a.strokeWidth]
         case let a as ArrowAnnotation: props = ["start": pointJSON(a.start), "end": pointJSON(a.end), "color": colorJSON(a.color), "strokeWidth": a.strokeWidth]
         case let a as RectangleAnnotation: props["color"] = colorJSON(a.strokeColor); props["strokeWidth"] = a.strokeWidth
@@ -149,6 +190,7 @@ final class AgentDocument {
     private func makeAnnotation(kind: String, properties p: [String: Any], original: Annotation?) throws -> Annotation {
         let allowed: Set<String>
         switch kind {
+        case "step": allowed = ["center", "number", "color", "diameter"]
         case "highlighter": allowed = ["points", "color", "strokeWidth"]
         case "arrow": allowed = ["start", "end", "color", "strokeWidth"]
         case "rectangle", "ellipse": allowed = ["bounds", "color", "strokeWidth"]
@@ -160,11 +202,12 @@ final class AgentDocument {
         if let original {
             candidate = original.copyAnnotation()
         } else {
-            let required = kind == "highlighter" ? ["points"] : kind == "arrow" ? ["start", "end"] : kind == "text" ? ["bounds", "text"] : ["bounds"]
+            let required = kind == "step" ? ["center"] : kind == "highlighter" ? ["points"] : kind == "arrow" ? ["start", "end"] : kind == "text" ? ["bounds", "text"] : ["bounds"]
             guard required.allSatisfy({ p[$0] != nil }) else {
                 throw AgentError("invalid_properties", "Missing required annotation properties: \(required.joined(separator: ", ")).")
             }
             switch kind {
+            case "step": candidate = StepAnnotation(center: .zero, number: state.nextStepNumber ?? 0)
             case "highlighter": candidate = HighlightAnnotation(points: [])
             case "arrow": candidate = ArrowAnnotation(start: .zero, end: .zero, strokeWidth: 16)
             case "rectangle": candidate = RectangleAnnotation(bounds: .zero, strokeWidth: 16)
@@ -176,6 +219,13 @@ final class AgentDocument {
         let color = try p["color"].map { try parseColor($0) }
         let stroke = try p["strokeWidth"].map { _ in try number(p, "strokeWidth", fallback: 16, range: 1...256) }
         switch candidate {
+        case let step as StepAnnotation:
+            if let center = p["center"] { step.center = try point(center) }
+            let value = try number(p, "number", fallback: CGFloat(step.number), range: 1...999)
+            guard value.rounded() == value else { throw AgentError("invalid_arguments", "Step numbers must be integers.") }
+            step.number = Int(value)
+            step.diameter = try number(p, "diameter", fallback: step.diameter, range: 12...512)
+            if let color { step.color = color }
         case let highlight as HighlightAnnotation:
             if let points = p["points"] as? [Any] { highlight.points = try points.map { try point($0) } }
             if let color { highlight.color = color }

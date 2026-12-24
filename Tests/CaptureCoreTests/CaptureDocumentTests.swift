@@ -19,6 +19,92 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testOversizedCanvasDoesNotReplaceCurrentDocument() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        let revision = state.revisionID
+        let ids = state.annotations.map(\.id)
+        var large = try CapturePackage(reading: fixture("arrow"))
+        large.document.annotations[0].shape = .arrow(start: .init(x: -32000, y: 0),
+                                                      end: .init(x: 0, y: 0), strokeWidth: 4)
+        let url = try temporaryDirectory().appendingPathComponent("wide.capture")
+        try large.write(to: url)
+        XCTAssertThrowsError(try EditableDocument.open(url, in: state))
+        XCTAssertEqual(state.revisionID, revision)
+        XCTAssertEqual(state.annotations.map(\.id), ids)
+    }
+
+    func testCommittedCropReplacesPackageSource() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        let url = try temporaryDirectory().appendingPathComponent("crop.capture")
+        let file = try EditableDocument.create(url, from: state)
+        state.applyCrop(CGRect(x: 0, y: 0, width: 80, height: 60))
+        try file.save(state)
+        let saved = try CapturePackage(reading: url)
+        XCTAssertEqual(saved.width, 80)
+        XCTAssertEqual(saved.height, 60)
+        XCTAssertTrue(saved.document.annotations.isEmpty)
+    }
+
+    func testStepEditingAndPersistence() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("arrow"), in: state)
+        let step = StepAnnotation(center: CGPoint(x: 20, y: 32), number: 1)
+        state.addAnnotation(step)
+        XCTAssertEqual(state.nextStepNumber, 2)
+        XCTAssertTrue(state.applyColorToSelected(.blue))
+        XCTAssertTrue(state.applyThicknessToSelected(64))
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual((state.annotations.last as? StepAnnotation)?.diameter, 52)
+        XCTAssertTrue(state.redo())
+        let url = try temporaryDirectory().appendingPathComponent("steps.capture")
+        _ = try EditableDocument.create(url, from: state)
+        let reopened = AnnotationDocumentState()
+        _ = try EditableDocument.open(url, in: reopened)
+        let saved = try XCTUnwrap(reopened.annotation(with: step.id) as? StepAnnotation)
+        XCTAssertEqual(saved.number, 1)
+        XCTAssertEqual(saved.center, step.center)
+        XCTAssertEqual(saved.diameter, 64)
+        XCTAssertEqual(try XCTUnwrap(saved.color.usingColorSpace(.sRGB)).blueComponent, 1, accuracy: 0.01)
+        saved.number = 0
+        XCTAssertThrowsError(try EditableDocument.create(url.deletingLastPathComponent().appendingPathComponent("bad.capture"), from: reopened))
+    }
+
+    func testHeadlessPNGMatchesNativeAcrossAllMarkTypes() throws {
+        // Arrow crosses the source edge, styles exercises text layout and steps uses Core Text.
+        for name in ["arrow", "styles", "steps"] {
+            let url = fixture(name)
+            let editor = AnnotationDocumentState()
+            _ = try EditableDocument.open(url, in: editor)
+            let native = try XCTUnwrap(editor.imageData())
+            let headless = try EditableDocument.renderPNG(url)
+            XCTAssertEqual(headless, native, "PNG mismatch for \(name)")
+        }
+    }
+
+    func testNativeSaveAndReopen() throws {
+        let root = try temporaryDirectory()
+        for name in ["arrow", "styles"] {
+            let state = AnnotationDocumentState()
+            _ = try EditableDocument.open(fixture(name), in: state)
+            let url = root.appendingPathComponent(name + ".capture")
+            let file = try EditableDocument.create(url, from: state)
+            let reopened = AnnotationDocumentState()
+            let other = try EditableDocument.open(url, in: reopened)
+            XCTAssertEqual(state.annotations.map(\.id), reopened.annotations.map(\.id))
+            XCTAssertEqual(state.imageData(), reopened.imageData())
+            let png = try CapturePackage(reading: url).sourcePNG
+            state.annotations[0].moveBy(dx: 5, dy: -1)
+            try file.save(state)
+            XCTAssertThrowsError(try other.save(reopened))
+            try file.save(state)
+            XCTAssertEqual(try CapturePackage(reading: url).sourcePNG, png)
+            _ = try EditableDocument.open(url, in: reopened)
+            XCTAssertEqual(state.annotations[0].bounds, reopened.annotations[0].bounds)
+        }
+    }
+
     func testV1FixturesPreserveEveryMarkImageAndOrder() throws {
         let root = try temporaryDirectory()
         for name in ["arrow", "styles"] {

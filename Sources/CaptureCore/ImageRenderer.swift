@@ -3,10 +3,16 @@ import AppKit
 public enum ImageRenderer {
     public static func render(state: AnnotationDocumentState, outputBounds: CGRect? = nil, outputSize: CGSize? = nil) -> NSImage? {
         guard let baseCGImage = state.baseCGImage else { return nil }
-        let sourceSize = state.imageSize
-        let imageBounds = CGRect(origin: .zero, size: sourceSize)
         let crop = outputBounds ?? state.cropRect ?? state.canvasBounds
         let outputSize = outputSize ?? crop.size
+        guard let cgImage = composite(baseCGImage, size: state.imageSize, annotations: state.annotations,
+                                      crop: crop, outputSize: outputSize) else { return nil }
+        return NSImage(cgImage: cgImage, size: outputSize)
+    }
+
+    static func composite(_ baseCGImage: CGImage, size sourceSize: CGSize, annotations: [Annotation],
+                          crop: CGRect, outputSize: CGSize) -> CGImage? {
+        let imageBounds = CGRect(origin: .zero, size: sourceSize)
         guard crop.width > 0, crop.height > 0, outputSize.width > 0, outputSize.height > 0 else { return nil }
 
         let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -24,15 +30,14 @@ public enum ImageRenderer {
         context.scaleBy(x: outputSize.width / crop.width, y: outputSize.height / crop.height)
         context.translateBy(x: -crop.origin.x, y: -crop.origin.y)
         context.draw(baseCGImage, in: imageBounds)
-        for annotation in state.annotations where annotation is BlurAnnotation {
+        for annotation in annotations where annotation is BlurAnnotation {
             annotation.draw(in: context, baseImage: baseCGImage, imageSize: sourceSize, scale: 1)
         }
-        for annotation in state.annotations where !(annotation is BlurAnnotation) {
+        for annotation in annotations where !(annotation is BlurAnnotation) {
             annotation.draw(in: context, baseImage: baseCGImage, imageSize: sourceSize, scale: 1)
         }
 
-        guard let cgImage = context.makeImage() else { return nil }
-        return NSImage(cgImage: cgImage, size: outputSize)
+        return context.makeImage()
     }
     /// A standalone annotation image with no source image or selection decoration.
     public static func renderAnnotation(_ annotation: Annotation) -> CGImage? {

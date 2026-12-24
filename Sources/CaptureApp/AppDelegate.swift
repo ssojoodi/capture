@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
     private var agentStatus = "Agent control off"
     private var agentEnabled: Bool { agentDefaults.bool(forKey: "agentControl.enabled") }
+    private var sessions: [String: AgentDocument] = [:]
     private var windowControllers: [MainWindowController] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -51,8 +52,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             self.agentStatus = self.agentEnabled ? "Agent connections: \(count)" : "Agent control off"
         }
         if agentEnabled { startAgentServer() }
-        newDocument(nil)
+        if agentEnabled && CommandLine.arguments.contains("--agent-background") { return }
+        if windowControllers.isEmpty { newDocument(nil) }
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag && windowControllers.isEmpty { newDocument(nil) }
+        return true
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { updates.applicationDidBecomeActive() }
@@ -68,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func showAgentStatus(_ sender: Any?) {}
     @objc func toggleAgentControl(_ sender: Any?) {
         agentDefaults.set(!agentEnabled, forKey: "agentControl.enabled")
-        if agentEnabled { startAgentServer() } else { agentServer.stop(); agentStatus = "Agent control off" }
+        if agentEnabled { startAgentServer() } else { agentServer.stop(); sessions.removeAll(); agentStatus = "Agent control off" }
     }
     private func startAgentServer() {
         do { try agentServer.start(); agentStatus = "Agent connections: 0" }
@@ -90,7 +97,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                     var value = controller.agentDocument.summary(busy: controller.agentBusy)
                     value["title"] = controller.window?.title ?? "Capture"
                     return value
-                }]
+                } + sessions.values.map { $0.summary(busy: false) }]
+            }
+            if method == "create_document" || method == "open_document" {
+                guard sessions.count < 16 else { throw AgentError("limit_exceeded", "Close a windowless session first.") }
+                let session = try AgentDocument.windowless(path: arguments["path"] as! String, package: method == "open_document")
+                sessions[session.id] = session
+                return session.inspect()
+            }
+            if let id = arguments["documentID"] as? String, let session = sessions[id] {
+                let result = try session.perform(method, arguments)
+                if method == "close_document" { sessions.removeValue(forKey: id) }
+                return result
+            }
+            if method == "save_document" || method == "close_document" {
+                throw AgentError("document_not_found", "Expected a windowless session ID.")
             }
             if method == "open_image" {
                 guard NSApp.modalWindow == nil else { throw AgentError("document_busy", "Dismiss the active dialog first.") }
@@ -109,6 +130,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         catch { return AgentError("operation_failed", error.localizedDescription).response }
     }
     func applicationWillTerminate(_ notification: Notification) { agentServer.stop() }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.pathExtension == "capture" {
+            newDocument(nil)
+            _ = windowControllers.last?.openDroppedFile(url)
+        }
+    }
 
     @objc func newDocument(_ sender: Any?) {
         let previousWindow = NSApp.keyWindow ?? windowControllers.last?.window
@@ -130,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !PNGShareSession.hasActiveSessions
+        sessions.isEmpty && !PNGShareSession.hasActiveSessions
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

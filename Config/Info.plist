@@ -2,6 +2,23 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Capture Document</string>
+        <key>CFBundleTypeRole</key><string>Editor</string>
+        <key>LSHandlerRank</key><string>Owner</string>
+        <key>LSTypeIsPackage</key><true/>
+        <key>LSItemContentTypes</key><array><string>com.sojoodi.capture.document</string></array>
+    </dict></array>
+    <key>UTExportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>com.sojoodi.capture.document</string>
+        <key>UTTypeDescription</key><string>Capture Document</string>
+        <key>UTTypeConformsTo</key><array><string>com.apple.package</string></array>
+        <key>UTTypeTagSpecification</key><dict>
+            <key>public.filename-extension</key><array><string>capture</string></array>
+        </dict>
+    </dict></array>
     <key>CaptureUpdateManifestURL</key>
     <string>$(CAPTURE_UPDATE_MANIFEST_URL)</string>
     <key>CaptureUpdateDownloadURL</key>
