@@ -19,6 +19,16 @@ reject() {
     test -s "$tmp/error"
 }
 "$capture" validate "$doc"
+pair="$tmp/review.capture"
+"$capture" compare "$doc" Format/examples/steps.capture -o "$pair"
+"$capture" validate "$pair"
+"$capture" render "$pair" -o "$tmp/review.png"
+if [[ -f artifacts/verification/native-comparison.png ]]; then
+    cmp "$tmp/review.png" artifacts/verification/native-comparison.png
+fi
+reject compare "$doc" "$doc" -o "$pair"
+reject compare "$doc" "$tmp/missing.png" -o "$tmp/other.capture"
+reject compare "$doc" "$doc" -o "$tmp/bad.png"
 # Run each fixture in a fresh process, including the cold text layout path.
 for name in styles arrow steps; do
     "$capture" render "Format/examples/$name.capture" -o "$tmp/$name.png"

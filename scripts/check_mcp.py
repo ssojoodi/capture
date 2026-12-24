@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
                          'elicitation': {'form': {}, 'url': {}}})
         assert client.rpc('ping', {}) == {}
         names = {t['name'] for t in client.rpc('tools/list', {})['tools']}
-        assert len(names) == 18 and {'blur_region', 'preview_document', 'copy_image'} <= names
+        assert len(names) == 19 and {'blur_region', 'preview_document', 'copy_image'} <= names
         client.tool('open_image', {'path': 42}, error='invalid_arguments')
         client.tool('list_documents', {'unexpected': True}, error='invalid_arguments')
         client.tool('unknown_tool', {}, error='unknown_tool')
@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
                           'CaptureFixtureFolder': str(lazy_folder)}, output)
         lazy = Client(executable=str(bundled_helper), socket_directory=None, bufsize=0)
         assert lazy.rpc('ping', {}) == {}
-        assert len(lazy.rpc('tools/list', {})['tools']) == 18
+        assert len(lazy.rpc('tools/list', {})['tools']) == 19
         assert not (lazy_folder / 'launches').exists(), 'Initialize/ping/list must not launch the app'
         lazy.tool('unknown_tool', error='unknown_tool')
         lazy.tool('open_image', {'path': 42}, error='invalid_arguments')
@@ -178,6 +178,14 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         assert (lazy_folder / 'launches').read_text() == '1', 'Concurrent calls must launch once'
         def current(doc):
             return {key: doc[key] for key in ('documentID', 'revision')}
+        pair, _ = lazy.tool('compare_images', dict(beforePath=str(lazy_folder / 'input.png'),
+                                                 afterPath=str(Path('Format/examples/steps.capture').resolve())))
+        assert pair['windowless']
+        assert [m['properties']['text'] for m in pair['annotations'] if m['kind'] == 'text'] == ['Before', 'After']
+        assert any(m['kind'] == 'step' for m in pair['annotations'])
+        pair, _ = lazy.tool('save_document', dict(current(pair), path=str(lazy_folder / 'pair.capture')))
+        lazy.tool('close_document', current(pair))
+        print('PASS: windowless comparison preserves labels and steps')
         path = str(lazy_folder / 'draft.capture')
         session, _ = lazy.tool('create_document', {'path': str(lazy_folder / 'input.png')})
         assert session['windowless']
@@ -244,7 +252,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         wait_for(lambda: not socket.exists())
         lazy.tool('list_documents', error='connection_unavailable')
         lazy.tool('list_documents', error='connection_unavailable')
-        assert lazy.rpc('ping', {}) == {} and len(lazy.rpc('tools/list', {})['tools']) == 18
+        assert lazy.rpc('ping', {}) == {} and len(lazy.rpc('tools/list', {})['tools']) == 19
         assert (lazy_folder / 'launches').read_text() == '1', 'Quit must not trigger another launch'
         print('PASS: discovery and invalid calls leave app closed; concurrent first calls launch once; existing app reuse and explicit quit respected')
 

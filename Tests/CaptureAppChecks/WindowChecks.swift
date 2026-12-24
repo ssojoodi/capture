@@ -74,6 +74,19 @@ enum WindowChecks {
         let reference = URL(fileURLWithPath: "artifacts/verification/native-styles.png")
         try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(), withIntermediateDirectories: true)
         try state.imageData()!.write(to: reference)
+        let pair = try controller.comparison(with: URL(fileURLWithPath: "Format/examples/steps.capture"))
+        let result = (NSApp.delegate as! AppDelegate).showDocument(comparison: pair)
+        precondition(result.window!.isDocumentEdited)
+        let destination = root.appendingPathComponent("review.capture")
+        let compared = result.agentDocument.state
+        let export = compared.imageData()!
+        try export.write(to: reference.deletingLastPathComponent().appendingPathComponent("native-comparison.png"))
+        precondition(result.writeEditable(to: destination))
+        precondition(result.openDroppedFile(destination))
+        precondition(compared.imageData() == export && !result.window!.isDocumentEdited)
+        result.close()
+        precondition(!controller.window!.isDocumentEdited)
+        print("PASS: comparison opens separately and preserves editable content through save and reopen")
         precondition(controller.writeEditable(to: url))
         let id = state.annotations[0].id
         let revision = state.revisionID

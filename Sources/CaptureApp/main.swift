@@ -3,12 +3,20 @@ import CaptureCore
 
 // Handle explicit CLI commands before creating NSApplication or starting agent control.
 private func runCommand(_ args: [String]) -> Int32 {
-    let usage = "Usage: Capture validate FILE.capture | Capture render FILE.capture -o OUTPUT.png [--force]"
+    let usage = "Usage: Capture validate FILE.capture | Capture render FILE.capture -o OUTPUT.png [--force] | Capture compare BEFORE AFTER -o OUTPUT.capture"
     func fail(_ message: String, code: Int32 = 1) -> Int32 {
         FileHandle.standardError.write(Data(("Capture: " + message + "\n").utf8))
         return code
     }
     if args == ["--help"] { print(usage); return 0 }
+    if args.first == "compare" {
+        guard args.count == 5, args[3] == "-o", args[4].hasSuffix(".capture") else { return fail(usage, code: 2) }
+        do {
+            let comparison = try LocalImage.compare(URL(fileURLWithPath: args[1]), URL(fileURLWithPath: args[2]))
+            try comparison.write(to: URL(fileURLWithPath: args[4]))
+            return 0
+        } catch { return fail(error.localizedDescription) }
+    }
     let force = args.count == 5 && args.last == "--force"
     guard (args.first == "validate" && args.count == 2) ||
           (args.first == "render" && (args.count == 4 || force) && args[2] == "-o") else {

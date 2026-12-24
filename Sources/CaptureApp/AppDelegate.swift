@@ -99,9 +99,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                     return value
                 } + sessions.values.map { $0.summary(busy: false) }]
             }
-            if method == "create_document" || method == "open_document" {
+            if method == "create_document" || method == "open_document" || method == "compare_images" {
                 guard sessions.count < 16 else { throw AgentError("limit_exceeded", "Close a windowless session first.") }
-                let session = try AgentDocument.windowless(path: arguments["path"] as! String, package: method == "open_document")
+                let session: AgentDocument
+                if method == "compare_images" {
+                    let before = try AgentDocument.fileURL(arguments["beforePath"] as! String)
+                    let after = try AgentDocument.fileURL(arguments["afterPath"] as! String)
+                    session = try AgentDocument.windowless(comparison: LocalImage.compare(before, after))
+                } else {
+                    session = try AgentDocument.windowless(path: arguments["path"] as! String, package: method == "open_document")
+                }
                 sessions[session.id] = session
                 return session.inspect()
             }
@@ -126,7 +133,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             guard let id = arguments["documentID"] as? String, let controller = windowControllers.first(where: { $0.agentDocument.id == id }) else { throw AgentError("document_not_found", "List documents to obtain a current document ID.") }
             return try controller.agentPerform(method, arguments: arguments)
-        } catch let error as AgentError { return error.response }
+        } catch EditableError.size { return AgentError("limit_exceeded", EditableError.size.localizedDescription).response }
+        catch let error as AgentError { return error.response }
         catch { return AgentError("operation_failed", error.localizedDescription).response }
     }
     func applicationWillTerminate(_ notification: Notification) { agentServer.stop() }
@@ -138,10 +146,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    @objc func newDocument(_ sender: Any?) {
+    @objc func newDocument(_ sender: Any?) { showDocument() }
+
+    @discardableResult
+    func showDocument(comparison: ImageComparison? = nil) -> MainWindowController {
         let previousWindow = NSApp.keyWindow ?? windowControllers.last?.window
         let screen = previousWindow?.screen ?? NSScreen.main
-        let controller = MainWindowController(screen: screen)
+        let controller = MainWindowController(state: comparison?.makeState() ?? AnnotationDocumentState(), screen: screen)
         controller.onWindowClosed = { [weak self] closedController in
             self?.windowControllers.removeAll { $0 === closedController }
         }
@@ -155,6 +166,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         controller.showWindow(nil)
         controller.window?.makeKeyAndOrderFront(nil)
+        if comparison != nil { controller.prepareComparison() }
+        return controller
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
