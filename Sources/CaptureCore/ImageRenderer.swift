@@ -11,7 +11,7 @@ public enum ImageRenderer {
     }
 
     static func composite(_ baseCGImage: CGImage, size sourceSize: CGSize, annotations: [Annotation],
-                          crop: CGRect, outputSize: CGSize, redaction: CGRect? = nil) -> CGImage? {
+                          crop: CGRect, outputSize: CGSize, redactions: [CGRect] = []) -> CGImage? {
         let imageBounds = CGRect(origin: .zero, size: sourceSize)
         guard crop.width > 0, crop.height > 0, outputSize.width > 0, outputSize.height > 0 else { return nil }
 
@@ -38,22 +38,23 @@ public enum ImageRenderer {
         }
 
         // Paint last, on the original pixel grid, before any preview downsampling.
-        if let redaction {
+        if !redactions.isEmpty {
             context.setShouldAntialias(false)
             context.setBlendMode(.copy)
             context.setFillColor(gray: 0, alpha: 1)
-            context.fill(redaction)
+            for region in redactions { context.fill(region.integral) }
         }
         return context.makeImage()
     }
 
     /// The copy owns only fresh pixels. Never attach the original file, marks or undo stack.
-    public static func redactedCopy(of state: AnnotationDocumentState, covering rect: CGRect) throws -> AnnotationDocumentState {
+    public static func redactedCopy(of state: AnnotationDocumentState, covering regions: [CGRect]) throws -> AnnotationDocumentState {
         let canvas = state.canvasBounds
         try EditableDocument.checkSize(canvas.size)
-        guard let base = state.baseCGImage, !rect.isEmpty, canvas.contains(rect),
+        guard let base = state.baseCGImage, !regions.isEmpty,
+              regions.allSatisfy({ !$0.isEmpty && canvas.contains($0) }),
               let image = composite(base, size: state.imageSize, annotations: state.annotations,
-                                    crop: canvas, outputSize: canvas.size, redaction: rect.integral) else {
+                                    crop: canvas, outputSize: canvas.size, redactions: regions) else {
             throw EditableError.unsupported
         }
         let copy = AnnotationDocumentState()

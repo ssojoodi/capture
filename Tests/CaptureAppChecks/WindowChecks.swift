@@ -74,14 +74,20 @@ enum WindowChecks {
         let reference = URL(fileURLWithPath: "artifacts/verification/native-styles.png")
         try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(), withIntermediateDirectories: true)
         try state.imageData()!.write(to: reference)
-        let originalRevision = state.revisionID
-        controller.startRedaction(nil)
+        let command = NSMenuItem(title: "Make Blurs into Permanent Redactions",
+            action: #selector(MainWindowController.makeBlursPermanent(_:)), keyEquivalent: "")
+        precondition(!controller.validateMenuItem(command))
+        controller.selectTool(NSToolbarItem(itemIdentifier: .init("blur")))
         let redactionView = canvas(in: controller.window!)
         let start = redactionView.convert(NSPoint(x: redactionView.bounds.midX - 24, y: redactionView.bounds.midY - 12), to: nil)
         redactionView.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: start, modifierFlags: [],
             timestamp: 0, windowNumber: controller.window!.windowNumber, context: nil, eventNumber: 0,
             clickCount: 1, pressure: 1)!)
         finishTextDrag(redactionView, from: start, size: CGSize(width: 48, height: 24))
+        precondition(controller.validateMenuItem(command))
+        state.applyBlur(CGRect(x: 12, y: 12, width: 57, height: 22))
+        let originalRevision = state.revisionID
+        controller.makeBlursPermanent(nil)
         let redacted = NSApp.windows.first { $0.title == "Redacted" }!.windowController as! MainWindowController
         let sanitized = redacted.agentDocument.state
         precondition(redacted.window!.isDocumentEdited && redacted.window!.representedURL == nil)
@@ -92,7 +98,11 @@ enum WindowChecks {
         precondition(safePNG == sanitized.imageData() && safePNG != state.imageData())
         try safePNG.write(to: reference.deletingLastPathComponent().appendingPathComponent("native-redacted.png"))
         redacted.close()
-        print("PASS: native redaction drag creates an independent flattened copy")
+        precondition(state.undo() && state.blurRegions.count == 1)
+        precondition(state.undo() && !controller.validateMenuItem(command))
+        precondition(state.redo() && controller.validateMenuItem(command))
+        precondition(state.undo())
+        print("PASS: Blur selections convert together to a separate permanent copy")
         let pair = try controller.comparison(with: URL(fileURLWithPath: "Format/examples/steps.capture"))
         let result = (NSApp.delegate as! AppDelegate).showDocument(comparison: pair)
         precondition(result.window!.isDocumentEdited)
@@ -158,6 +168,7 @@ enum WindowChecks {
         app.mainMenu = AppMenu.makeMenu()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             autoreleasepool {
+                let initialWindow = app.windows.first { $0.windowController is MainWindowController }!
                 runToolPreferencesChecks()
                 runAgentChecks()
                 runUpdateChecks()
@@ -183,6 +194,8 @@ enum WindowChecks {
                 if ProcessInfo.processInfo.environment["CAPTURE_RELEASE_SCREENSHOT"] == "1" {
                     captureReleasePreview()
                 }
+                // Closing the last temporary document can leave AppKit without a key window.
+                initialWindow.makeKeyAndOrderFront(nil)
                 runChecks(app: app, delegate: delegate)
             }
             precondition(closedController == nil, "Closed canvas controller was retained")

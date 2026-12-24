@@ -21,7 +21,7 @@ final class AgentDocument {
         guard args["revision"] as? String == revision else { throw AgentError("stale_revision", "Inspect the source again.") }
         let rect = try rectangle(args["bounds"]!)
         guard state.canvasBounds.contains(rect) else { throw AgentError("invalid_bounds", "Select an area entirely inside the canvas.") }
-        return try .windowless(state: ImageRenderer.redactedCopy(of: state, covering: rect))
+        return try .windowless(state: ImageRenderer.redactedCopy(of: state, covering: [rect]))
     }
 
     static func windowless(state: AnnotationDocumentState) -> AgentDocument {

@@ -28,7 +28,7 @@ enum AppMenu {
         let fileMenu = NSMenu(title: "File")
         fileMenu.addItem(withTitle: "New Canvas", action: #selector(AppDelegate.newDocument(_:)), keyEquivalent: "n")
         fileMenu.addItem(withTitle: "Open...", action: #selector(MainWindowController.openImage(_:)), keyEquivalent: "o")
-        fileMenu.addItem(withTitle: "Create Redacted Copy…", action: #selector(MainWindowController.startRedaction(_:)), keyEquivalent: "")
+        fileMenu.addItem(withTitle: "Make Blurs into Permanent Redactions", action: #selector(MainWindowController.makeBlursPermanent(_:)), keyEquivalent: "")
         fileMenu.addItem(withTitle: "Compare Before and After…", action: #selector(MainWindowController.compareImages(_:)), keyEquivalent: "")
         fileMenu.addItem(withTitle: "Replace Source Image…", action: #selector(MainWindowController.replaceSourceImage(_:)), keyEquivalent: "")
         fileMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")

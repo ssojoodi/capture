@@ -132,7 +132,6 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         canvasView.textEditingDidChange = { [weak self] in
             self?.updateShortcutHints(NSEvent.modifierFlags)
         }
-        canvasView.redactionHandler = { [weak self] rect in self?.createRedactedCopy(rect) }
         canvasView.statusHandler = { [weak self] text in self?.statusLabel.stringValue = text }
         canvasView.droppedFileHandler = { [weak self] url in self?.openDroppedFile(url) ?? false }
         canvasView.droppedImageHandler = { [weak self] image in self?.replaceWithImage(image, sourceURL: nil, message: "Dropped image") ?? false }
@@ -521,9 +520,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func activateTool(_ tool: Tool) {
         state.selectedTool = tool
         canvasView.toolDidChange()
-        statusLabel.stringValue = tool == .redact
-            ? "Drag to black out an area in a flattened copy. The original stays unchanged."
-            : "Tool: \(tool.rawValue)"
+        statusLabel.stringValue = "Tool: \(tool.rawValue)"
     }
 
     @objc func zoomIn(_ sender: Any?) {
@@ -621,16 +618,11 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         try ImageComparison(before: .init(state: state), after: LocalImage.comparisonInput(url))
     }
 
-    @objc func startRedaction(_ sender: Any?) {
-        guard state.hasImage else { return }
-        activateTool(.redact)
-    }
-
-    private func createRedactedCopy(_ rect: CGRect) {
-        guard let delegate = NSApp.delegate as? AppDelegate else { return }
-        activateTool(.select)
+    @objc func makeBlursPermanent(_ sender: Any?) {
+        guard !state.blurRegions.isEmpty, !canvasView.isAgentBusy,
+              let delegate = NSApp.delegate as? AppDelegate else { return }
         do {
-            let copy = try ImageRenderer.redactedCopy(of: state, covering: rect)
+            let copy = try ImageRenderer.redactedCopy(of: state, covering: state.blurRegions)
             delegate.showDocument(state: copy, kind: .redacted)
             statusLabel.stringValue = "Original still contains sensitive content. Share only the reviewed copy."
         } catch {
@@ -642,7 +634,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         newCopy = kind
         canvasView.zoomToFit()
         statusLabel.stringValue = kind == .redacted
-            ? "Review this flattened copy before sharing. The original still contains the hidden area."
+            ? "Only blurs from this session were blacked out. Review before sharing. Original unchanged."
             : "Double-click a label to edit it. Save to keep the comparison editable."
         updateDocumentPresentation()
     }
@@ -828,8 +820,10 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             return canvasView.canChangeSize
         }
         if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
-        if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) ||
-            menuItem.action == #selector(startRedaction(_:)) {
+        if menuItem.action == #selector(makeBlursPermanent(_:)) {
+            return !state.blurRegions.isEmpty && !canvasView.isAgentBusy
+        }
+        if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) {
             return state.hasImage && !canvasView.isAgentBusy
         }
         if menuItem.action == #selector(shareImage(_:)) {

@@ -175,9 +175,9 @@ For a side-by-side comparison, open the first image and choose **File → Compar
 
 ### Redact a copy before sharing
 
-Choose **File → Create Redacted Copy…** and drag over the sensitive area. Capture opens a new window with that area replaced by opaque black pixels. It flattens all existing annotations into the image and leaves out their text, editing history and the original source file. You can add new annotations to the copy.
+Use **Blur** to mark each sensitive area. Undo or redo as needed, then choose **File → Make Blurs into Permanent Redactions** before closing the document. Capture opens a new window with every blur from this editing session replaced by opaque black pixels. It flattens all existing annotations into the image and leaves out their text, editing history and the original source file. You can add new annotations to the copy.
 
-Review the edges and the rest of the image. Repeat on the latest copy for additional areas. Press Command-S to save a new `.capture` package or export a PNG. Share only the reviewed copy. The original window, original file, clipboard and earlier exports may still contain the information. Blur and movable shapes are unsuitable for redaction.
+Reopened files contain blurred pixels without the original selection boundaries. Mark those areas again if needed. Review every edge and the rest of the copy. Press Command-S to save a new `.capture` package or export a PNG. Share only the reviewed copy. The original window, original file, clipboard and earlier exports may still contain the information. Blur and movable shapes are unsuitable for redaction.
 
 ### Command line
 

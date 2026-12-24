@@ -19,6 +19,26 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testBlurRegionsFollowCropAndResetWithSource() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        let original = try XCTUnwrap(state.baseCGImage)
+        let area = CGRect(x: 10, y: 10, width: 40, height: 20)
+        state.applyBlur(area)
+        state.applyBlur(CGRect(x: 100, y: 50, width: 30, height: 25))
+        state.applyCrop(CGRect(x: 20, y: 5, width: 60, height: 50))
+        XCTAssertEqual(state.blurRegions, [CGRect(x: 0, y: 5, width: 30, height: 20)])
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual(state.blurRegions.count, 2)
+        try state.replaceSourceImage(original)
+        XCTAssertTrue(state.blurRegions.isEmpty)
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual(state.blurRegions.first, area)
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        XCTAssertTrue(state.blurRegions.isEmpty)
+        XCTAssertThrowsError(try ImageRenderer.redactedCopy(of: state, covering: state.blurRegions))
+    }
+
     func testRedactedCopyDiscardsHiddenPixelsTextAndHistory() throws {
         let folder = try temporaryDirectory()
         var baseline: [Data]?
@@ -34,9 +54,12 @@ final class CaptureDocumentTests: XCTestCase {
             state.load(image: NSImage(cgImage: try XCTUnwrap(context.makeImage()), size: .zero))
             state.addAnnotation(TextAnnotation(bounds: CGRect(x: 25, y: 95, width: 180, height: 40),
                 text: secret, fontSize: 16, textColor: .red, backgroundColor: .clear, drawsBackground: false), select: false)
+            state.applyBlur(CGRect(x: 20.4, y: 90.4, width: 95, height: 49.2))
+            state.applyBlur(CGRect(x: 115, y: 90, width: 95, height: 50))
+            XCTAssertEqual(state.blurRegions.count, 2)
             let original = state.imageData()
-            XCTAssertThrowsError(try ImageRenderer.redactedCopy(of: state, covering: CGRect(x: -1, y: 0, width: 10, height: 10)))
-            let copy = try ImageRenderer.redactedCopy(of: state, covering: CGRect(x: 20.4, y: 90.4, width: 189.2, height: 49.2))
+            XCTAssertThrowsError(try ImageRenderer.redactedCopy(of: state, covering: [CGRect(x: -1, y: 0, width: 10, height: 10)]))
+            let copy = try ImageRenderer.redactedCopy(of: state, covering: state.blurRegions)
             XCTAssertEqual(state.imageData(), original)
             XCTAssertTrue(state.canUndo)
             XCTAssertFalse(copy.undo() || copy.redo())

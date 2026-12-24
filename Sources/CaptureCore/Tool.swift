@@ -7,7 +7,6 @@ public enum Tool: String, CaseIterable, Sendable {
     case arrow
     case text
     case blur
-    case redact
     case crop
     case rectangle
     case ellipse
