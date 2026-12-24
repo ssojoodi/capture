@@ -4,13 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Release notes — Capture for macOS</title>
-    <meta name="description" content="What’s new in Capture for macOS. Version 2026.12.24 adds editable .capture documents, numbered steps, side-by-side comparisons and framed PNGs for sharing." />
+    <meta name="description" content="What’s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs." />
     <link rel="canonical" href="https://sojoodi.com/apps/Capture/release-notes.html" />
     <meta property="og:url" content="https://sojoodi.com/apps/Capture/release-notes.html" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Capture" />
     <meta property="og:title" content="Release notes — Capture for macOS" />
-    <meta property="og:description" content="What’s new in Capture for macOS. Version 2026.12.24 adds editable .capture documents, numbered steps, side-by-side comparisons and framed PNGs for sharing." />
+    <meta property="og:description" content="What’s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs." />
     <meta property="og:image" content="https://sojoodi.com/apps/Capture/assets/social-preview-v2.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
@@ -18,7 +18,7 @@
     <meta property="og:image:alt" content="Capture — fast image annotation for macOS. Arrows, text, blur, crop, copy and export." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Release notes — Capture for macOS" />
-    <meta name="twitter:description" content="What’s new in Capture for macOS. Version 2026.12.24 adds editable .capture documents, numbered steps, side-by-side comparisons and framed PNGs for sharing." />
+    <meta name="twitter:description" content="What’s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs." />
     <meta name="twitter:image" content="https://sojoodi.com/apps/Capture/assets/social-preview-v2.png" />
     <meta name="twitter:image:alt" content="Capture — fast image annotation for macOS. Arrows, text, blur, crop, copy and export." />
     <meta name="theme-color" content="#f8fbfd" />
@@ -32,7 +32,7 @@
   "@id": "https://sojoodi.com/apps/Capture/release-notes.html#page",
   "name": "Release notes \u2014 Capture for macOS",
   "url": "https://sojoodi.com/apps/Capture/release-notes.html",
-  "description": "What\u2019s new in Capture for macOS. Version 2026.12.24 adds editable .capture documents, numbered steps, side-by-side comparisons and framed PNGs for sharing.",
+  "description": "What\u2019s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs.",
   "image": "https://sojoodi.com/apps/Capture/assets/social-preview-v2.png",
   "about": {
     "@id": "https://sojoodi.com/apps/Capture/#app",
@@ -194,23 +194,16 @@
           <a class="permalink" href="#2026-12-24" aria-label="Link to the December 24, 2026 release">Link to this release ↗</a>
         </div>
         <div class="release-content">
-          <h2 id="release-title-2026-12-24">Keep your screenshots editable</h2>
-          <p class="release-intro">Choose <strong>File → Save Editable Document</strong> to keep the screenshot and its annotations together in a <code>.capture</code> file. Reopen it later to move an arrow, rewrite a label or update the screenshot.</p>
+          <h2 id="release-title-2026-12-24">Screenshots you and your agent can edit together</h2>
+          <p class="release-intro">A screenshot in a pull request is often the start of a conversation. Now you can send the PNG for review and keep the original image, arrows, labels and numbered steps together in an editable <code>.capture</code> file.</p>
+          <p class="release-intro">Let a coding agent draft a walkthrough. Open it on your Mac, move a misplaced step and save. The agent can reopen your revision, update the caption and regenerate the PNG with your correction intact.</p>
+          <p class="release-intro"><a href="index.html#workflow">Try the editable walkthrough ↗</a></p>
           <div class="change">
-            <h3>Update a walkthrough</h3>
+            <h3>Keep screenshots with your code</h3>
             <ul>
-              <li>Press <strong>N</strong> and click to add numbered steps. Press <strong>Esc</strong> to move them.</li>
-              <li>Choose <strong>Replace Source Image</strong> to keep your annotations on a new screenshot. If the dimensions differ, Capture asks before scaling the new image to the original width.</li>
-              <li>Choose <strong>Compare Before and After</strong> to place two images side by side in a new document. Labels and annotations stay editable.</li>
-              <li>Crop now reaches annotations beyond the original image edges.</li>
-            </ul>
-          </div>
-          <div class="change">
-            <h3>Work with coding agents</h3>
-            <ul>
-              <li>Agents can create, edit and save documents through MCP without opening a window. Open the same file in Capture to refine their work.</li>
-              <li>Use the command line to validate a document, compare screenshots or render a PNG from the open <code>.capture</code> format.</li>
-              <li>Set colors and sizes for new annotations in <code>.capture-style.json</code>. Capture and agents share those defaults. Saved annotations keep their appearance outside the repository.</li>
+              <li>Choose <strong>File → Save Editable Document</strong> and commit the file alongside your docs. The open format stores ordinary JSON and a PNG, so other tools can create documents without Capture installed.</li>
+              <li>Connect a coding agent through MCP to create, edit and save documents in the background. On a Mac, use the command line to validate files, compare screenshots or render PNGs.</li>
+              <li>Share colors and sizes through <code>.capture-style.json</code>. Capture and agents use the same defaults for new marks. Saved documents keep their appearance outside the repository.</li>
             </ul>
           </div>
           <div class="style-examples">
@@ -226,6 +219,15 @@
               </a>
               <figcaption>Coral defaults with a 15 px arrow and an 86 px step.</figcaption>
             </figure>
+          </div>
+          <div class="change">
+            <h3>Update a walkthrough when the UI changes</h3>
+            <ul>
+              <li>Choose <strong>Replace Source Image</strong> to refresh a screenshot while keeping your annotations in place. If the dimensions differ, Capture asks before scaling the new image to the original width.</li>
+              <li>Choose <strong>Compare Before and After</strong> to place two images side by side in a new document. Labels and annotations stay editable.</li>
+              <li>Press <strong>N</strong> and click to add numbered steps. Press <strong>Esc</strong> to move them.</li>
+              <li>Crop now reaches annotations beyond the original image edges.</li>
+            </ul>
           </div>
           <div class="change">
             <h3>Prepare a screenshot for sharing</h3>
