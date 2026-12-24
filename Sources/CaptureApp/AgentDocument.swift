@@ -16,6 +16,7 @@ final class AgentDocument {
     }
     private var file: EditableDocument?
     private var windowless = false
+    var style = RepositoryStyle()
 
     func redactedCopy(_ args: [String: Any]) throws -> AgentDocument {
         guard args["revision"] as? String == revision else { throw AgentError("stale_revision", "Inspect the source again.") }
@@ -41,6 +42,7 @@ final class AgentDocument {
             state.load(image: try image(at: path))
         }
         try checkSize(state.canvasBounds.size)
+        session.style = RepositoryStyle(for: try fileURL(path))
         state.revisionDidChange = { [weak session] _ in session?.didChange() }
         return session
     }
@@ -68,6 +70,7 @@ final class AgentDocument {
     }
     func inspect() -> [String: Any] {
         var result = summary(busy: false)
+        if style.invalid { result["styleWarning"] = "Ignored invalid .capture-style.json" }
         result["annotations"] = state.annotations.map(describe)
         return result
     }
@@ -95,6 +98,7 @@ final class AgentDocument {
                     throw AgentError("file_exists", "Choose an unused path or omit path to update the original.")
                 }
                 file = try EditableDocument.create(target, from: state)
+                style = RepositoryStyle(for: target)
             } else if let file {
                 do { try file.save(state) }
                 catch EditableError.changed { throw AgentError("stale_file", "Reopen the changed document or save a copy.") }
@@ -228,15 +232,17 @@ final class AgentDocument {
             }
         }
         if let bounds = p["bounds"] { candidate.bounds = try rectangle(bounds) }
-        let color = try p["color"].map { try parseColor($0) }
-        let stroke = try p["strokeWidth"].map { _ in try number(p, "strokeWidth", fallback: 16, range: 1...256) }
+        var defaults = RepositoryStyle.Defaults()
+        if original == nil, let tool = Tool(rawValue: kind) { defaults = style[tool] }
+        let color = try p["color"].map { try parseColor($0) } ?? defaults.color
+        let stroke = try p["strokeWidth"].map { _ in try number(p, "strokeWidth", fallback: 16, range: 1...256) } ?? defaults.size
         switch candidate {
         case let step as StepAnnotation:
             if let center = p["center"] { step.center = try point(center) }
             let value = try number(p, "number", fallback: CGFloat(step.number), range: 1...999)
             guard value.rounded() == value else { throw AgentError("invalid_arguments", "Step numbers must be integers.") }
             step.number = Int(value)
-            step.diameter = try number(p, "diameter", fallback: step.diameter, range: 12...512)
+            step.diameter = try number(p, "diameter", fallback: defaults.size ?? step.diameter, range: 12...512)
             if let color { step.color = color }
         case let highlight as HighlightAnnotation:
             if let points = p["points"] as? [Any] { highlight.points = try points.map { try point($0) } }
@@ -258,10 +264,10 @@ final class AgentDocument {
             if let stroke { ellipse.strokeWidth = stroke }
         case let text as TextAnnotation:
             if let value = p["text"] as? String { text.text = value }
-            if p["fontSize"] != nil { text.fontSize = try number(p, "fontSize", fallback: 52, range: 6...256) }
+            text.fontSize = try number(p, "fontSize", fallback: defaults.size ?? text.fontSize, range: 6...256)
             if let color { text.textColor = color }
-            if let background = p["backgroundColor"] {
-                text.backgroundColor = try parseColor(background)
+            if let background = try p["backgroundColor"].map({ try parseColor($0) }) ?? defaults.background {
+                text.backgroundColor = background
                 text.drawsBackground = text.backgroundColor.alphaComponent > 0
             }
             guard !text.text.isEmpty, text.text.count <= 10000, text.bounds.width >= 24 else {

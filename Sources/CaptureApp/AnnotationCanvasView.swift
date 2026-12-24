@@ -36,6 +36,25 @@ final class AnnotationCanvasView: NSView {
     private var interaction: CanvasInteraction = .idle
     private(set) var currentColor: NSColor = CapturePalette.softRed
     private var defaultSize: SizePreset = .medium
+    var repositoryStyle = RepositoryStyle() {
+        didSet {
+            colorOverrides.removeAll()
+            sizeOverrides.removeAll()
+            backgroundOverridden = false
+        }
+    }
+    private var colorOverrides = Set<Tool>()
+    private var sizeOverrides = Set<Tool>()
+    private var backgroundOverridden = false
+    private var drawingColor: NSColor {
+        colorOverrides.contains(state.selectedTool) ? currentColor : repositoryStyle[state.selectedTool].color ?? currentColor
+    }
+    private var repositorySize: CGFloat? {
+        sizeOverrides.contains(state.selectedTool) ? nil : repositoryStyle[state.selectedTool].size
+    }
+    private var drawingBackground: NSColor {
+        backgroundOverridden ? currentTextBackground : repositoryStyle[.text].background ?? currentTextBackground
+    }
     private var currentTextBackground = NSColor.black.withAlphaComponent(0.5)
     private var activeTextEditor: TextAnnotationEditorView?
     private weak var activeTextAnnotation: TextAnnotation?
@@ -455,28 +474,28 @@ final class AnnotationCanvasView: NSView {
         switch state.selectedTool {
         case .step:
             guard let number = state.nextStepNumber else { statusHandler?("All step numbers are in use"); return }
-            state.addAnnotation(StepAnnotation(center: rawPoint, number: number, diameter: drawingSize.textSize, color: currentColor), select: false)
+            state.addAnnotation(StepAnnotation(center: rawPoint, number: number, diameter: repositorySize ?? drawingSize.textSize, color: drawingColor), select: false)
             statusHandler?("Added step \(number)")
         case .highlighter:
-            interaction = .creatingAnnotation(start: rawPoint, annotation: HighlightAnnotation(points: [rawPoint], color: currentColor, strokeWidth: drawingSize.lineThickness * 3))
+            interaction = .creatingAnnotation(start: rawPoint, annotation: HighlightAnnotation(points: [rawPoint], color: drawingColor, strokeWidth: repositorySize ?? drawingSize.lineThickness * 3))
         case .arrow:
-            interaction = .creatingAnnotation(start: rawPoint, annotation: ArrowAnnotation(start: rawPoint, end: rawPoint, color: currentColor, strokeWidth: drawingSize.lineThickness))
+            interaction = .creatingAnnotation(start: rawPoint, annotation: ArrowAnnotation(start: rawPoint, end: rawPoint, color: drawingColor, strokeWidth: repositorySize ?? drawingSize.lineThickness))
         case .text:
             let annotation = TextAnnotation(
                 bounds: CGRect(origin: rawPoint, size: .zero),
                 text: "",
-                fontSize: drawingSize.textSize,
-                textColor: currentColor,
-                backgroundColor: currentTextBackground,
-                drawsBackground: currentTextBackground.alphaComponent > 0
+                fontSize: repositorySize ?? drawingSize.textSize,
+                textColor: drawingColor,
+                backgroundColor: drawingBackground,
+                drawsBackground: drawingBackground.alphaComponent > 0
             )
             interaction = .creatingAnnotation(start: rawPoint, annotation: annotation)
         case .blur:
             interaction = .creatingAnnotation(start: point, annotation: BlurAnnotation(bounds: CGRect(origin: point, size: .zero)))
         case .rectangle:
-            interaction = .creatingAnnotation(start: rawPoint, annotation: RectangleAnnotation(bounds: CGRect(origin: rawPoint, size: .zero), strokeColor: currentColor, strokeWidth: drawingSize.lineThickness))
+            interaction = .creatingAnnotation(start: rawPoint, annotation: RectangleAnnotation(bounds: CGRect(origin: rawPoint, size: .zero), strokeColor: drawingColor, strokeWidth: repositorySize ?? drawingSize.lineThickness))
         case .ellipse:
-            interaction = .creatingAnnotation(start: rawPoint, annotation: EllipseAnnotation(bounds: CGRect(origin: rawPoint, size: .zero), strokeColor: currentColor, strokeWidth: drawingSize.lineThickness))
+            interaction = .creatingAnnotation(start: rawPoint, annotation: EllipseAnnotation(bounds: CGRect(origin: rawPoint, size: .zero), strokeColor: drawingColor, strokeWidth: repositorySize ?? drawingSize.lineThickness))
         case .crop:
             interaction = .creatingCrop(start: point, rect: CGRect(origin: point, size: .zero))
         case .select:
@@ -732,13 +751,14 @@ final class AnnotationCanvasView: NSView {
 
     var selectedTextBackground: NSColor {
         guard let text = state.annotation(with: state.selectedAnnotationID) as? TextAnnotation else {
-            return currentTextBackground
+            return drawingBackground
         }
         return text.backgroundColor.withAlphaComponent(text.drawsBackground ? text.backgroundColor.alphaComponent : 0)
     }
 
     func applySelectedTextBackground(_ color: NSColor) {
         commitActiveTextEdit()
+        backgroundOverridden = true
         currentTextBackground = color
         saveColor(color, key: "Capture.textBackground")
         if state.applyTextBackgroundToSelected(color) {
@@ -750,6 +770,7 @@ final class AnnotationCanvasView: NSView {
     }
 
     func applySelectedColor(_ color: NSColor) {
+        colorOverrides.insert(state.selectedTool)
         currentColor = color
         saveColor(color, key: "Capture.toolColor")
         if state.applyColorToSelected(color) {
@@ -768,7 +789,7 @@ final class AnnotationCanvasView: NSView {
         case let highlight as HighlightAnnotation: return highlight.color
         case let rectangle as RectangleAnnotation: return rectangle.strokeColor
         case let ellipse as EllipseAnnotation: return ellipse.strokeColor
-        default: return currentColor
+        default: return drawingColor
         }
     }
 
@@ -782,7 +803,12 @@ final class AnnotationCanvasView: NSView {
         case let arrow as ArrowAnnotation: thickness = arrow.strokeWidth
         case let rectangle as RectangleAnnotation: thickness = rectangle.strokeWidth
         case let ellipse as EllipseAnnotation: thickness = ellipse.strokeWidth
-        case .none: return defaultSize
+        case .none:
+            guard let size = repositorySize else { return defaultSize }
+            if state.selectedTool == .text || state.selectedTool == .step {
+                return SizePreset.allCases.first { $0.textSize == size }
+            }
+            thickness = state.selectedTool == .highlighter ? size / 3 : size
         default: return nil
         }
         return SizePreset.allCases.first { $0.lineThickness == thickness }
@@ -798,6 +824,7 @@ final class AnnotationCanvasView: NSView {
 
     func applySelectedSize(_ preset: SizePreset) {
         updateActiveText()
+        sizeOverrides.insert(state.selectedTool)
         defaultSize = preset
         toolDefaults.set(preset.rawValue, forKey: "Capture.toolSize")
         let selectedIsText = state.annotation(with: state.selectedAnnotationID) is TextAnnotation

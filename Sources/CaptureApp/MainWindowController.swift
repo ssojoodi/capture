@@ -538,7 +538,16 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func updateAttributeControls() {
         let color = canvasView.selectedColor.usingColorSpace(.sRGB)
         let index = CapturePalette.all.firstIndex { $0.color.usingColorSpace(.sRGB) == color }
-        colorControl?.selectItem(at: index ?? -1)
+        if let popup = colorControl {
+            if popup.numberOfItems > CapturePalette.all.count { popup.removeItem(at: CapturePalette.all.count) }
+            if let color, index == nil {
+                let hex = String(format: "#%02X%02X%02X", Int((color.redComponent * 255).rounded()),
+                                 Int((color.greenComponent * 255).rounded()), Int((color.blueComponent * 255).rounded()))
+                popup.addItem(withTitle: hex)
+                popup.lastItem?.isEnabled = false
+            }
+            popup.selectItem(at: index ?? (color == nil ? -1 : CapturePalette.all.count))
+        }
         sizeControl?.isEnabled = canvasView.canChangeSize
         sizeControl?.needsDisplay = true
         sizeControl?.selectedSegment = canvasView.canChangeSize ? (canvasView.selectedSizePreset?.rawValue ?? -1) : -1
@@ -915,11 +924,14 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
                 editable = try EditableDocument.create(url, from: state)
             }
             isNewComparison = false
+            let changedLocation = sourceURL != url
             sourceURL = url
+            if changedLocation { loadStyle() }
             sourceFormat = nil
             savedRevisionID = state.revisionID
             updateDocumentPresentation()
-            statusLabel.stringValue = "Saved \(url.lastPathComponent)"
+            statusLabel.stringValue = agentDocument.style.invalid
+                ? "Saved. Ignored invalid .capture-style.json" : "Saved \(url.lastPathComponent)"
             return true
         } catch {
             presentSaveError("Could not save editable document. \(error.localizedDescription)")
@@ -956,13 +968,20 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         finishLoading(message)
     }
 
+    private func loadStyle() {
+        agentDocument.style = RepositoryStyle(for: sourceURL)
+        canvasView.repositoryStyle = agentDocument.style
+        updateAttributeControls()
+    }
+
     private func finishLoading(_ message: String) {
+        loadStyle()
         isNewComparison = false
         savedRevisionID = state.revisionID
         canvasView.toolDidChange()
         canvasView.zoomToFit()
         canvasView.needsDisplay = true
-        statusLabel.stringValue = message
+        statusLabel.stringValue = agentDocument.style.invalid ? "Ignored invalid .capture-style.json" : message
         updateDocumentPresentation()
     }
 
@@ -1010,10 +1029,13 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         }
         do {
             try data.write(to: url, options: .atomic)
+            let changedLocation = sourceURL != url
             sourceURL = url
+            if changedLocation { loadStyle() }
             sourceFormat = format
             savedRevisionID = state.revisionID
-            statusLabel.stringValue = "Saved \(url.lastPathComponent)"
+            statusLabel.stringValue = agentDocument.style.invalid
+                ? "Saved. Ignored invalid .capture-style.json" : "Saved \(url.lastPathComponent)"
             updateDocumentPresentation()
             return true
         } catch {

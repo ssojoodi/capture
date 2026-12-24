@@ -89,7 +89,7 @@
       .release-date { display: block; margin-top: 20px; font-size: 16px; font-weight: 600; }
       .platform { margin-top: 5px; color: var(--muted); font-size: 13px; }
       .permalink { display: inline-block; margin-top: 22px; font-size: 13px; }
-      .release-content { max-width: 780px; }
+      .release-content { min-width: 0; max-width: 780px; }
       h2 { max-width: 640px; font-size: clamp(30px, 4vw, 43px); line-height: 1.15; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
       .release-intro { margin-top: 20px; max-width: 640px; color: var(--muted); font-size: 18px; }
       .shortcut-strip { display: flex; flex-wrap: wrap; gap: 20px 30px; margin-top: 30px; padding: 22px 0; border-block: 1px solid var(--line); }
@@ -104,6 +104,8 @@
       .change li::marker { color: #71a6c3; font-size: .8em; }
       .change strong { color: var(--ink); font-weight: 600; }
       .release-screenshot { margin: 30px 0 0; }
+      .style-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 16px; margin-top: 24px; }
+      .style-examples .release-screenshot { margin: 0; }
       .release-screenshot a { display: block; border-radius: 12px; }
       .release-screenshot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(7,89,133,.07); }
       .release-screenshot figcaption { margin-top: 12px; color: var(--muted); font-size: 13px; }
@@ -190,6 +192,7 @@
           <h2 id="release-title-unreleased">Reopen and edit your annotations</h2>
           <div class="change">
             <ul>
+              <li>Set defaults for new annotations in <code>.capture-style.json</code>. Capture and connected agents use the same settings, and saved annotations keep their appearance outside the repository.</li>
               <li>Choose <strong>Save Editable Document</strong> to keep annotations editable in a .capture file.</li>
               <li>Mark sensitive areas with Blur, then choose <strong>Make Blurs into Permanent Redactions</strong> to black them out in place while keeping other annotations editable.</li>
               <li>Compare two images side by side with editable labels and annotations in the app, CLI or MCP.</li>
@@ -198,6 +201,20 @@
               <li>Agents can edit documents without opening a window. Validate them or export PNGs from the terminal.</li>
               <li>Crop now includes annotations that extend beyond the original image.</li>
             </ul>
+          </div>
+          <div class="style-examples">
+            <figure class="release-screenshot">
+              <a href="releases/repository-styles/violet.png">
+                <img src="releases/repository-styles/violet.png" width="1120" height="460" alt="Violet step 1 and a narrow arrow pointing to Approve on a sample review screen." loading="lazy">
+              </a>
+              <figcaption>Violet defaults with a 9 px arrow and a 72 px step.</figcaption>
+            </figure>
+            <figure class="release-screenshot">
+              <a href="releases/repository-styles/coral.png">
+                <img src="releases/repository-styles/coral.png" width="1120" height="460" alt="The same review screen with a larger coral step, a dark red label and a thicker arrow." loading="lazy">
+              </a>
+              <figcaption>Coral defaults with a 15 px arrow and an 86 px step.</figcaption>
+            </figure>
           </div>
         </div>
       </article>
