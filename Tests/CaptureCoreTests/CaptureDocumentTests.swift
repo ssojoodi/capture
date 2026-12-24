@@ -19,6 +19,53 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testPresentationFramesExpandedCanvasAtBothPixelScales() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("arrow"), in: state)
+        let bounds = state.canvasBounds
+        XCTAssertLessThan(bounds.minX, 0)
+        let original = state.imageData()
+        let revision = state.revisionID
+        for layout in [Presentation.Layout.fit, .wide, .square] {
+            let single = try Presentation(bounds: bounds, layout: layout)
+            let double = try Presentation(bounds: bounds, layout: layout, retina: true)
+            XCTAssertEqual(single.content.size, bounds.size)
+            XCTAssertEqual(double.size.width, single.size.width * 2)
+            XCTAssertEqual(double.size.height, single.size.height * 2)
+            XCTAssertEqual(double.content.width, bounds.width * 2)
+            XCTAssertEqual(double.content.height, bounds.height * 2)
+            XCTAssertGreaterThan(single.content.minX, 0)
+            XCTAssertGreaterThan(single.content.minY, 0)
+            if layout == .wide { XCTAssertEqual(single.size.width * 9, single.size.height * 16) }
+            if layout == .square { XCTAssertEqual(single.size.width, single.size.height) }
+            let png = try XCTUnwrap(NSBitmapImageRep(data: double.png(state)))
+            XCTAssertEqual(png.pixelsWide, Int(double.size.width))
+            XCTAssertEqual(png.pixelsHigh, Int(double.size.height))
+            XCTAssertEqual(png.colorAt(x: 0, y: 0)?.alphaComponent, 1)
+        }
+        XCTAssertEqual(state.imageData(), original)
+        XCTAssertEqual(state.revisionID, revision)
+        XCTAssertFalse(state.canUndo)
+    }
+
+    func testPresentationBackgroundsAndLimits() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        let light = try Presentation(bounds: state.canvasBounds, background: .light)
+        let dark = try Presentation(bounds: state.canvasBounds, background: .dark)
+        let first = NSBitmapImageRep(cgImage: try light.render(state))
+        let second = NSBitmapImageRep(cgImage: try dark.render(state))
+        XCTAssertGreaterThan(try XCTUnwrap(first.colorAt(x: 0, y: 0)).redComponent, 0.9)
+        XCTAssertLessThan(try XCTUnwrap(second.colorAt(x: 0, y: 0)).redComponent, 0.2)
+        XCTAssertEqual(first.colorAt(x: first.pixelsWide / 2, y: first.pixelsHigh / 2),
+                       second.colorAt(x: second.pixelsWide / 2, y: second.pixelsHigh / 2))
+        let wide = CGRect(x: 0, y: 0, width: 9000, height: 1000)
+        XCTAssertNoThrow(try Presentation(bounds: wide))
+        XCTAssertThrowsError(try Presentation(bounds: wide, retina: true))
+        XCTAssertThrowsError(try Presentation(bounds: wide, layout: .square))
+        XCTAssertThrowsError(try Presentation(bounds: .zero))
+    }
+
     func testInPlaceRedactionSavesOnlyBlackenedBaseAndRetainsEditableMarks() throws {
         let state = AnnotationDocumentState()
         let url = try temporaryDirectory().appendingPathComponent("working.capture")

@@ -4,13 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Release notes — Capture for macOS</title>
-    <meta name="description" content="What’s new in Capture for macOS. Version 2026.12.17 lets you discard all unsaved changes when quitting and shows the selected annotation’s color in the toolbar." />
+    <meta name="description" content="What’s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs." />
     <link rel="canonical" href="https://sojoodi.com/apps/Capture/release-notes.html" />
     <meta property="og:url" content="https://sojoodi.com/apps/Capture/release-notes.html" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Capture" />
     <meta property="og:title" content="Release notes — Capture for macOS" />
-    <meta property="og:description" content="What’s new in Capture for macOS. Version 2026.12.17 lets you discard all unsaved changes when quitting and shows the selected annotation’s color in the toolbar." />
+    <meta property="og:description" content="What’s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs." />
     <meta property="og:image" content="https://sojoodi.com/apps/Capture/assets/social-preview-v2.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
@@ -18,7 +18,7 @@
     <meta property="og:image:alt" content="Capture — fast image annotation for macOS. Arrows, text, blur, crop, copy and export." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Release notes — Capture for macOS" />
-    <meta name="twitter:description" content="What’s new in Capture for macOS. Version 2026.12.17 lets you discard all unsaved changes when quitting and shows the selected annotation’s color in the toolbar." />
+    <meta name="twitter:description" content="What’s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs." />
     <meta name="twitter:image" content="https://sojoodi.com/apps/Capture/assets/social-preview-v2.png" />
     <meta name="twitter:image:alt" content="Capture — fast image annotation for macOS. Arrows, text, blur, crop, copy and export." />
     <meta name="theme-color" content="#f8fbfd" />
@@ -32,7 +32,7 @@
   "@id": "https://sojoodi.com/apps/Capture/release-notes.html#page",
   "name": "Release notes \u2014 Capture for macOS",
   "url": "https://sojoodi.com/apps/Capture/release-notes.html",
-  "description": "What\u2019s new in Capture for macOS. Version 2026.12.17 lets you discard all unsaved changes when quitting and shows the selected annotation’s color in the toolbar.",
+  "description": "What\u2019s new in Capture for macOS. Version 2026.12.24 lets you and a coding agent edit the same screenshot, keep the source in Git and regenerate the PNG for your docs.",
   "image": "https://sojoodi.com/apps/Capture/assets/social-preview-v2.png",
   "about": {
     "@id": "https://sojoodi.com/apps/Capture/#app",
@@ -106,6 +106,7 @@
       .release-screenshot { margin: 30px 0 0; }
       .style-examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 16px; margin-top: 24px; }
       .style-examples .release-screenshot { margin: 0; }
+      .presentation-preview { max-width: 590px; margin-inline: auto; }
       .release-screenshot a { display: block; border-radius: 12px; }
       .release-screenshot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(7,89,133,.07); }
       .release-screenshot figcaption { margin-top: 12px; color: var(--muted); font-size: 13px; }
@@ -184,22 +185,25 @@
         <p class="intro">Changes to Capture, listed by release date.</p>
       </div>
 
-      <article class="release" id="unreleased" aria-labelledby="release-title-unreleased">
+      <!-- Add future releases above this article. Keep each dated screenshot unchanged to preserve the visual history. -->
+      <article class="release" id="2026-12-24" aria-labelledby="release-title-2026-12-24">
         <div class="release-meta">
-          <p class="platform">Unreleased · macOS</p>
+          <span class="latest">Latest update</span>
+          <time class="release-date" datetime="2026-12-24">December 24, 2026</time>
+          <p class="platform">Capture 2026.12.24 · macOS</p>
+          <a class="permalink" href="#2026-12-24" aria-label="Link to the December 24, 2026 release">Link to this release ↗</a>
         </div>
         <div class="release-content">
-          <h2 id="release-title-unreleased">Reopen and edit your annotations</h2>
+          <h2 id="release-title-2026-12-24">Screenshots you and your agent can edit together</h2>
+          <p class="release-intro">A screenshot in a pull request is often the start of a conversation. Now you can send the PNG for review and keep the original image, arrows, labels and numbered steps together in an editable <code>.capture</code> file.</p>
+          <p class="release-intro">Let a coding agent draft a walkthrough. Open it on your Mac, move a misplaced step and save. The agent can reopen your revision, update the caption and regenerate the PNG with your correction intact.</p>
+          <p class="release-intro"><a href="index.html#workflow">Try the editable walkthrough ↗</a></p>
           <div class="change">
+            <h3>Keep screenshots with your code</h3>
             <ul>
-              <li>Set defaults for new annotations in <code>.capture-style.json</code>. Capture and connected agents use the same settings, and saved annotations keep their appearance outside the repository.</li>
-              <li>Choose <strong>Save Editable Document</strong> to keep annotations editable in a .capture file.</li>
-              <li>Mark sensitive areas with Blur, then choose <strong>Make Blurs into Permanent Redactions</strong> to black them out in place while keeping other annotations editable.</li>
-              <li>Compare two images side by side with editable labels and annotations in the app, CLI or MCP.</li>
-              <li>Use <strong>Replace Source Image</strong> to refresh a screenshot while keeping annotations in place. Capture asks before fitting a different size to the original width.</li>
-              <li>Press N and click to add numbered steps.</li>
-              <li>Agents can edit documents without opening a window. Validate them or export PNGs from the terminal.</li>
-              <li>Crop now includes annotations that extend beyond the original image.</li>
+              <li>Choose <strong>File → Save Editable Document</strong> and commit the file alongside your docs. The open format stores ordinary JSON and a PNG, so other tools can create documents without Capture installed.</li>
+              <li>Connect a coding agent through MCP to create, edit and save documents in the background. On a Mac, use the command line to validate files, compare screenshots or render PNGs.</li>
+              <li>Share colors and sizes through <code>.capture-style.json</code>. Capture and agents use the same defaults for new marks. Saved documents keep their appearance outside the repository.</li>
             </ul>
           </div>
           <div class="style-examples">
@@ -216,13 +220,33 @@
               <figcaption>Coral defaults with a 15 px arrow and an 86 px step.</figcaption>
             </figure>
           </div>
+          <div class="change">
+            <h3>Update a walkthrough when the UI changes</h3>
+            <ul>
+              <li>Choose <strong>Replace Source Image</strong> to refresh a screenshot while keeping your annotations in place. If the dimensions differ, Capture asks before scaling the new image to the original width.</li>
+              <li>Choose <strong>Compare Before and After</strong> to place two images side by side in a new document. Labels and annotations stay editable.</li>
+              <li>Press <strong>N</strong> and click to add numbered steps. Press <strong>Esc</strong> to move them.</li>
+              <li>Crop now reaches annotations beyond the original image edges.</li>
+            </ul>
+          </div>
+          <div class="change">
+            <h3>Prepare a screenshot for sharing</h3>
+            <ul>
+              <li>Mark sensitive areas with Blur, then choose <strong>Make Blurs into Permanent Redactions</strong> before closing the document. This blacks out the current session’s blurs and clears undo history. Review any text and other annotations separately. They stay editable.</li>
+              <li>Choose <strong>File → Presentation</strong> for a framed PNG with rounded corners, a soft shadow and a background matched to your screenshot. Keep the canvas proportions or choose 16:9 or square. Export at 1× or 2×.</li>
+            </ul>
+          </div>
+          <figure class="release-screenshot presentation-preview">
+            <a href="assets/presentation-preview.webp">
+              <img src="assets/presentation-preview.webp" width="1480" height="1304" loading="lazy" alt="Capture’s Presentation sheet showing the violet example framed at 1212 × 552 pixels with Fit, Match and 1× selected.">
+            </a>
+            <figcaption>Preview the final size, then copy, export or share the PNG without changing your document.</figcaption>
+          </figure>
         </div>
       </article>
 
-      <!-- Add future releases above this article. Keep each dated screenshot unchanged to preserve the visual history. -->
       <article class="release" id="2026-12-17" aria-labelledby="release-title-2026-12-17">
         <div class="release-meta">
-          <span class="latest">Latest update</span>
           <time class="release-date" datetime="2026-12-17">December 17, 2026</time>
           <p class="platform">Capture 2026.12.17 · macOS</p>
           <a class="permalink" href="#2026-12-17" aria-label="Link to the December 17, 2026 release">Link to this release ↗</a>

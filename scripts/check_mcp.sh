@@ -9,7 +9,7 @@ products="$PWD/.build/DerivedData/Build/Products/Debug"
 mkdir -p .build/agent-checks
 xcrun swiftc -swift-version 5 -module-cache-path .build/agent-checks/modules \
     -F "$products" -framework CaptureCore -Xlinker -rpath -Xlinker "$products" \
-    Sources/CaptureAutomation/*.swift Sources/CaptureApp/RepositoryStyle.swift Sources/CaptureApp/AgentDocument.swift Sources/CaptureApp/AgentServer.swift \
+    Sources/CaptureAutomation/*.swift Sources/CaptureApp/PresentationSheet.swift Sources/CaptureApp/RepositoryStyle.swift Sources/CaptureApp/AgentDocument.swift Sources/CaptureApp/AgentServer.swift \
     Sources/CaptureApp/UpdateController.swift Sources/CaptureApp/AppDelegate.swift Sources/CaptureApp/AppMenu.swift \
     Sources/CaptureApp/MainWindowController.swift Sources/CaptureApp/AnnotationCanvasView.swift \
     Sources/CaptureApp/TextAnnotationEditorView.swift Tests/CaptureAppChecks/AgentFixture.swift \

@@ -255,6 +255,7 @@ enum WindowChecks {
                 runInPlaceTextChecks()
                 runWindowSizingChecks()
                 runPNGOutputChecks()
+                try! runPresentationChecks()
                 runShareChecks(app: app)
                 runAnnotationCopyChecks(app: app)
                 runCenteredRenderingChecks()
@@ -1402,6 +1403,60 @@ enum WindowChecks {
         try! data.write(to: directory.appendingPathComponent("transparent-output.png"))
         try! state.jpegData()!.write(to: directory.appendingPathComponent("sampled-background-output.jpg"))
         print("PASS: clipboard publishes transparent PNG; export defaults to PNG and allows JPEG")
+    }
+
+    static func runPresentationChecks() throws {
+        let state = AnnotationDocumentState()
+        let controller = MainWindowController(toolDefaults: freshToolDefaults(), state: state)
+        let command = NSMenuItem(title: "Presentation…", action: #selector(MainWindowController.presentImage(_:)), keyEquivalent: "")
+        precondition(!controller.validateMenuItem(command))
+        controller.showWindow(nil)
+        precondition(controller.openDroppedFile(URL(fileURLWithPath: "Format/examples/styles.capture")))
+        let window = controller.window!
+        let revision = state.revisionID
+        let clipboard = NSPasteboard.general.changeCount
+        precondition(controller.validateMenuItem(command))
+        controller.presentImage(nil)
+        let panel = window.attachedSheet!
+        let content = panel.contentView!
+        let segments = content.subviews.compactMap { $0 as? NSSegmentedControl }.sorted { $0.frame.minX < $1.frame.minX }
+        precondition(segments.count == 3 && controller.agentBusy)
+        for (control, index) in zip(segments, [1, 2, 1]) {
+            control.selectedSegment = index
+            precondition(control.sendAction(control.action, to: control.target))
+        }
+        let style = try Presentation(bounds: state.canvasBounds, layout: .wide, background: .dark, retina: true)
+        let preview = content.subviews.compactMap { $0 as? NSImageView }.first!
+        precondition(preview.image?.size == style.size)
+        let folder = URL(fileURLWithPath: "artifacts/verification/presentation")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        content.layoutSubtreeIfNeeded()
+        let snapshot = content.bitmapImageRepForCachingDisplay(in: content.bounds)!
+        content.cacheDisplay(in: content.bounds, to: snapshot)
+        try snapshot.representation(using: .png, properties: [:])!.write(to: folder.appendingPathComponent("sheet.png"))
+        let buttons = content.subviews.compactMap { $0 as? NSButton }
+        buttons.first { $0.title == "Cancel" }!.performClick(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        precondition(window.attachedSheet == nil && NSPasteboard.general.changeCount == clipboard)
+        let data = try style.png(state)
+        var copied: Data?
+        PresentationSheet(state: state).begin(on: window) { action, png in
+            precondition(action == .copy)
+            copied = png
+        }
+        let actions = window.attachedSheet!.contentView!.subviews.compactMap { $0 as? NSButton }
+        actions.first { $0.title == "Copy PNG" }!.performClick(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        let expected = try Presentation(bounds: state.canvasBounds).png(state)
+        precondition(copied == expected && window.attachedSheet == nil)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        controller.outputPresentation(.copy, data: data, pasteboard: board)
+        precondition(board.data(forType: .png) == data)
+        try data.write(to: folder.appendingPathComponent("wide.png"))
+        precondition(state.revisionID == revision && !window.isDocumentEdited)
+        controller.close()
+        print("PASS: presentation preview, wide 2× PNG, cancellation, private pasteboard and unchanged document")
     }
 
     static func runShareChecks(app: NSApplication) {

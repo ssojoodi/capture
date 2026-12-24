@@ -19,6 +19,12 @@ Select an arrow, shape, or text box and press Command-C (or choose Edit > Copy A
 
 Copy Image (Shift-Command-C) writes the full canvas as PNG to the clipboard. Export and Save As default to PNG; use a `.jpg` or `.jpeg` filename for JPEG. PNG preserves transparency, including empty space around annotations outside the original image. JPEG fills transparent areas with the average visible image color (white if the image is fully transparent). Save keeps the format of an existing PNG or JPEG file.
 
+### Presentation PNGs
+
+Choose **File → Presentation…** and click **Copy PNG** to frame the current canvas with padding, rounded corners, a soft shadow and a background based on the image. Choose **Export…** to save a PNG or **Share…** to open the macOS share picker. The document and its save destination stay unchanged.
+
+**Fit** adds a margin around the canvas. **16:9** and **1:1** add space to reach the target shape. Switch from **Match** to **Light** or **Dark** for a fixed background. At **2×**, Capture redraws annotations at double resolution and scales the screenshot with them. Check the preview for details near rounded corners. The output limit is 16,384 pixels per side and 32 megapixels.
+
 ## Requirements
 
 - Apple Silicon Mac running macOS 14.0 or newer

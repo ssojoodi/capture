@@ -71,3 +71,12 @@ for path in ROOT.glob('*.html'):
     data = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',page.source,re.S)[1])
     assert data['url'] == canonical and data['@context'] == 'https://schema.org'
     print('PASS', canonical)
+
+# Keep the public MCP inventory in sync when a tool is added or renamed.
+home = (ROOT / "index.html").read_text()
+definitions = (ROOT.parent / "Sources/CaptureAutomation/AgentTools.swift").read_text()
+tools = re.findall(r'tool[(]"([a-z_]+)"', definitions)
+inventory = home.split('class="agent-tool-list"', 1)[1].split('</ul>', 1)[0]
+assert tools and sorted(tools) == sorted(re.findall(r'<code>([a-z_]+)</code>', inventory))
+assert f'Explore the {len(tools)} MCP tools' in home
+print(f"PASS {len(tools)} published MCP tools")

@@ -3,22 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Capture — Fast image annotation for macOS</title>
-    <meta name="description" content="Annotate screenshots with arrows, text, shapes, blur, and crop. Copy individual annotations into other apps or export transparent PNGs with Capture for macOS." />
+    <title>Capture — Screenshot annotation for developers and AI agents on macOS</title>
+    <meta name="description" content="Mark up screenshots on your Mac or let a coding agent draft a walkthrough. Edit the same .capture file together and render PNGs for docs and pull requests." />
     <link rel="canonical" href="https://sojoodi.com/apps/Capture/" />
     <meta property="og:url" content="https://sojoodi.com/apps/Capture/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Capture" />
-    <meta property="og:title" content="Capture — Fast image annotation for macOS" />
-    <meta property="og:description" content="Annotate screenshots with arrows, text, shapes, blur, and crop. Copy individual annotations into other apps or export transparent PNGs with Capture for macOS." />
+    <meta property="og:title" content="Capture — Screenshot annotation for developers and AI agents on macOS" />
+    <meta property="og:description" content="Mark up screenshots on your Mac or let a coding agent draft a walkthrough. Edit the same .capture file together and render PNGs for docs and pull requests." />
     <meta property="og:image" content="https://sojoodi.com/apps/Capture/assets/social-preview-v2.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Capture — fast image annotation for macOS. Arrows, text, blur, crop, copy and export." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Capture — Fast image annotation for macOS" />
-    <meta name="twitter:description" content="Annotate screenshots with arrows, text, shapes, blur, and crop. Copy individual annotations into other apps or export transparent PNGs with Capture for macOS." />
+    <meta name="twitter:title" content="Capture — Screenshot annotation for developers and AI agents on macOS" />
+    <meta name="twitter:description" content="Mark up screenshots on your Mac or let a coding agent draft a walkthrough. Edit the same .capture file together and render PNGs for docs and pull requests." />
     <meta name="twitter:image" content="https://sojoodi.com/apps/Capture/assets/social-preview-v2.png" />
     <meta name="twitter:image:alt" content="Capture — fast image annotation for macOS. Arrows, text, blur, crop, copy and export." />
     <meta name="theme-color" content="#f8fbfd" />
@@ -32,7 +32,7 @@
   "@id": "https://sojoodi.com/apps/Capture/#app",
   "name": "Capture",
   "url": "https://sojoodi.com/apps/Capture/",
-  "description": "Annotate screenshots with arrows, text, shapes, blur, and crop. Copy individual annotations into other apps or export transparent PNGs with Capture for macOS.",
+  "description": "Mark up screenshots on your Mac or let a coding agent draft a walkthrough. Edit the same .capture file together and render PNGs for docs and pull requests.",
   "image": "https://sojoodi.com/apps/Capture/assets/social-preview-v2.png",
   "operatingSystem": "macOS 14 or later",
   "processorRequirements": "Apple Silicon",
@@ -215,7 +215,7 @@
       }
 
       h1 {
-        max-width: 780px;
+        max-width: 900px;
         margin: 16px auto 0;
         color: var(--ink);
         font-size: clamp(44px, 6.5vw, 74px);
@@ -225,6 +225,8 @@
       }
 
       h1 span {
+        display: block;
+        text-wrap: balance;
         color: var(--blue-deep);
       }
 
@@ -448,6 +450,27 @@
         font-size: 15px;
       }
 
+      .handoff { max-width: 850px; min-width: 0; margin: 0 auto; border: 0; padding: 0; text-align: center; }
+      .handoff legend { margin: 0 auto 14px; font-weight: 600; color: var(--ink); }
+      .handoff input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+      .handoff label { display: inline-block; cursor: pointer; padding: 10px 17px; font-size: 15px; font-weight: 600; color: var(--blue-deep); border-radius: 999px; }
+      .handoff input:checked + label { color: white; background: var(--blue-deep); }
+      .handoff input:focus-visible + label { outline: 3px solid var(--blue-deep); outline-offset: 3px; }
+      .handoff figure { display: none; margin: 20px 0 0; }
+      #draft:checked ~ .draft, #review:checked ~ .review, #final:checked ~ .final { display: block; }
+      .toolbar-detail { display: block; overflow: hidden; aspect-ratio: 5 / 1; border-radius: 14px; border: 1px solid var(--line); }
+      .toolbar-detail img { width: 140%; max-width: none; height: auto; }
+      .handoff figcaption { margin-top: 18px; color: var(--muted); }
+      .workflow .steps { margin-top: 36px; }
+      .workflow .step { min-width: 0; overflow-wrap: anywhere; }
+      .render-command { display: block; margin-top: 18px; padding: 16px; border-radius: 12px; color: white; background: var(--ink); font: 14px/1.6 var(--mono); overflow-wrap: anywhere; text-align: center; }
+      @media (max-width: 680px) {
+        .handoff label { padding: 10px 6px; font-size: clamp(11px, 3.3vw, 14px); }
+        .workflow-preview a { display: block; }
+        .workflow-preview span { display: none; }
+        .workflow-preview a + span + a { margin-top: 10px; }
+      }
+
       .workflow-preview {
         max-width: 640px;
         margin: 24px auto 0;
@@ -545,7 +568,7 @@
         }
 
         h1 {
-          font-size: clamp(42px, 14vw, 62px);
+          font-size: clamp(32px, 9.3vw, 56px);
         }
 
         .subhead {
@@ -595,7 +618,7 @@
           <a href="#tools">Tools</a>
           <a href="#workflow">Workflow</a>
           <a href="#shortcuts">Shortcuts</a>
-          <a href="#agent-control">Agent control</a>
+          <a href="#agent-control">MCP setup</a>
           <a href="release-notes.html">Release notes</a>
           <a class="button button-primary" href="Capture.dmg" download
             >Download</a
@@ -614,19 +637,18 @@
             width="74"
             height="74"
           />
-          <p class="kicker">Native macOS annotation</p>
+          <p class="kicker">Native screenshot annotation for macOS</p>
           <h1>
-            Fast screenshot markup, <span>without the editor bloat.</span>
+            Screenshot markup <span>for you and your agent.</span>
           </h1>
           <p class="subhead">
-            Capture keeps image annotation focused: arrows, text, blur, crop,
-            shapes, clipboard sharing, and PNG or JPEG export in one light native app.
+            Paste a screenshot, point out a bug and copy the result. Or let a coding agent draft a walkthrough, then move any arrow, step or label yourself.
           </p>
           <div class="hero-actions">
             <a class="button button-primary" href="Capture.dmg" download
               >Download DMG</a
             >
-            <a class="button button-secondary" href="#tools">See the tools</a>
+            <a class="button button-secondary" href="#workflow">See the agent workflow</a>
           </div>
           <p class="download-requirements">Requires Apple Silicon and macOS 14 or later.</p>
           <div class="tool-strip" aria-label="Supported tools">
@@ -647,23 +669,68 @@
               />
               <figcaption class="canvas-caption">
                 <span>
-                  <strong>Designed around the image.</strong>
-                  The markups stay visible and direct, ready to copy or export.
+                  <strong>One screenshot, two ways to share.</strong>
+                  Send a PNG for review or a .capture file for editing.
                 </span>
-                <span>Light mode · Native controls · Minimal workflow</span>
+                <span><a href="release-notes.html#2026-12-24">What’s new in Capture ↗</a></span>
               </figcaption>
             </figure>
           </div>
         </div>
       </section>
 
+      <section class="section workflow" id="workflow" aria-labelledby="workflow-title">
+        <div class="wrap">
+          <div class="section-head center">
+            <p class="eyebrow">From pull request to documentation</p>
+            <h2 id="workflow-title">Pick up where your agent left off.</h2>
+            <p>Ask your agent to annotate a screenshot for a README. It saves the image, numbered steps and caption in one editable <code>.capture</code> document. If a step points to the wrong button, drag it into place.</p>
+          </div>
+          <fieldset class="handoff">
+            <legend>See how step 2 changes</legend>
+            <input id="draft" name="stage" type="radio" checked>
+            <label for="draft">1. Agent draft</label>
+            <input id="review" name="stage" type="radio">
+            <label for="review">2. Your edit</label>
+            <input id="final" name="stage" type="radio">
+            <label for="final">3. Final PNG</label>
+            <figure class="draft">
+              <span class="toolbar-detail"><img src="releases/2026-12-24/draft.webp" width="2400" height="1610" alt="Step 2 sits under Select. The caption reads Paste → Select → Text." loading="lazy"></span>
+              <figcaption>The agent labels three tools. Step 2 points to Select, but the guide needs Arrow.</figcaption>
+            </figure>
+            <figure class="review">
+              <span class="toolbar-detail"><img src="releases/2026-12-24/review.webp" width="2400" height="1610" alt="Step 2 has moved to Arrow. The caption still says Select." loading="lazy"></span>
+              <figcaption>You drag step 2 under Arrow in Capture and save. The other markers stay put.</figcaption>
+            </figure>
+            <figure class="final">
+              <span class="toolbar-detail"><img src="releases/2026-12-24/final.webp" width="2400" height="1610" alt="Step 2 remains under Arrow and the caption now reads Paste → Arrow → Text." loading="lazy"></span>
+              <figcaption>The agent changes “Select” to “Arrow” in the caption and renders the PNG. Step 2 stays where you put it.</figcaption>
+            </figure>
+          </fieldset>
+          <p class="workflow-preview"><a href="releases/2026-12-24/toolbar.capture.zip" download>Download the editable example (ZIP)</a> <span aria-hidden="true">·</span> <a href="#agent-control">Connect an agent</a></p>
+          <div class="steps">
+            <article class="step">
+              <h3>Start with a prompt</h3>
+              <p>“Label the first three steps in screenshot.png. Add a short caption and save toolbar.capture and guide.png in the docs folder.”</p>
+            </article>
+            <article class="step">
+              <h3>Keep the source in Git</h3>
+              <p>Commit the document beside your README. Set colors and sizes in <code>.capture-style.json</code> so you and your agent use the same defaults.</p>
+            </article>
+            <article class="step">
+              <h3>Refresh the guide</h3>
+              <p>When the UI changes, replace the screenshot, check the markers and rebuild the PNG from the docs folder on a Mac.</p>
+            </article>
+          </div>
+          <code class="render-command">/Applications/Capture.app/Contents/MacOS/Capture render toolbar.capture -o guide.png --force</code>
+        </div>
+      </section>
+
       <section class="wrap section" id="tools">
         <div class="section-head center">
           <p class="eyebrow">Focused tools</p>
-          <h2>The screenshot marks people actually use.</h2>
-          <p>
-            Capture avoids a heavy editor model. Each tool is built for the
-            small edits people make before sending a screenshot.
+          <h2>Mark up a screenshot in seconds.</h2>
+          <p>Paste from the clipboard, add a few marks and press ⇧⌘C to copy the image. No project setup or agent connection required.
           </p>
         </div>
 
@@ -750,10 +817,10 @@
 
       <section class="wrap section agent-control" id="agent-control" aria-labelledby="agent-control-title">
         <div class="section-head center">
-          <p class="eyebrow">Optional agent control</p>
-          <h2 id="agent-control-title">Agent control (MCP)</h2>
-          <p>Connect a coding agent through a local MCP connection. The agent can blur, crop, annotate, and copy images. Review its edits in the same Mac window and undo changes to the image.</p>
-          <p>Agent control is off by default. Turn on <strong>Allow Agent Control</strong> from the Capture menu when you want it. Connecting your MCP client does not launch Capture; the first valid tool call does.</p>
+          <p class="eyebrow">Local MCP setup</p>
+          <h2 id="agent-control-title">Connect your coding agent.</h2>
+          <p>Use the Model Context Protocol (MCP) to give a coding agent access to Capture on your Mac. It can work in an open window or prepare a document in the background.</p>
+          <p>Agent control is off by default. Once enabled, the first tool call can launch Capture.</p>
         </div>
 
         <ol class="steps agent-steps" role="list" aria-label="Set up agent control">
@@ -775,15 +842,22 @@
         </ol>
 
         <details class="agent-tools">
-          <summary>Explore the 13 MCP tools</summary>
+          <summary>Explore the 20 MCP tools</summary>
           <ul class="agent-tool-list" role="list" aria-label="Available MCP tools">
             <li><code>list_documents</code></li>
+            <li><code>compare_images</code></li>
+            <li><code>create_document</code></li>
+            <li><code>open_document</code></li>
+            <li><code>save_document</code></li>
+            <li><code>close_document</code></li>
             <li><code>open_image</code></li>
+            <li><code>replace_source_image</code></li>
             <li><code>inspect_document</code></li>
             <li><code>preview_document</code></li>
             <li><code>add_annotation</code></li>
             <li><code>update_annotation</code></li>
             <li><code>delete_annotation</code></li>
+            <li><code>redact_region</code></li>
             <li><code>blur_region</code></li>
             <li><code>crop_document</code></li>
             <li><code>undo</code></li>
@@ -794,51 +868,9 @@
         </details>
 
         <aside class="agent-privacy" aria-labelledby="agent-privacy-title">
-          <h3 id="agent-privacy-title">Blur sensitive information before sharing with a model</h3>
-          <p>If an agent finds a secret by looking at a screenshot, the model has already seen those pixels. Blurring them afterward does not undo that disclosure. Use agent tools to prepare images for issues, docs, and posts; blur sensitive information by hand before sending a screenshot to a model.</p>
+          <h3 id="agent-privacy-title">Check what your agent can see</h3>
+          <p>The connection runs locally, but your agent may send screenshots or text to its model provider. Before granting access, remove secrets, review annotation text and share a sanitized PNG. Redacting a screenshot later cannot take back data already sent.</p>
         </aside>
-      </section>
-
-      <section class="section workflow" id="workflow">
-        <div class="wrap">
-          <div class="section-head center">
-            <p class="eyebrow">Workflow</p>
-            <h2>Built for quick handoff.</h2>
-            <p>
-              The app keeps editing state visible and immediate, so the image on
-              screen is the image you are about to share.
-            </p>
-          </div>
-
-          <div class="steps">
-            <article class="step">
-              <div class="num">1</div>
-              <h3>Open or paste</h3>
-              <p>
-                Bring in a screenshot or image and start marking it immediately.
-              </p>
-            </article>
-            <article class="step">
-              <div class="num">2</div>
-              <h3>Annotate directly</h3>
-              <p>
-                Draw arrows, text, blur, crop, and shapes in a WYSIWYG canvas.
-              </p>
-            </article>
-            <article class="step">
-              <div class="num">3</div>
-              <h3>Copy or export</h3>
-              <p>Send the finished image to the clipboard or save it as PNG.</p>
-            </article>
-          </div>
-
-          <p class="workflow-preview">
-            <strong>Coming next</strong> · Save your annotations in a .capture
-            document. When the UI changes, use <strong>Replace Source Image</strong>
-            to swap in a new screenshot and keep your annotations in place.
-            <a href="release-notes.html">See what’s coming</a>
-          </p>
-        </div>
       </section>
 
       <section class="wrap section" id="shortcuts" aria-labelledby="shortcuts-title">
