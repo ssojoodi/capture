@@ -1,8 +1,8 @@
 {
-  "version": "2026.12.17",
-  "build": "12",
+  "version": "2026.12.24",
+  "build": "13",
   "file": "Capture.dmg",
-  "sha256": "0ae1574a721db5d8a52c67ba9a681dae602c4e750f7b822336eb4b82a6ca8c0a",
-  "bytes": 1063702,
-  "prepared": "2026-12-18T04:48:24.041745+00:00"
+  "sha256": "abe6afac65ef4e02f2789003259f8107753706bcce866cc9f699807b33ddb785",
+  "bytes": 1188304,
+  "prepared": "2026-12-24T06:14:17.042483+00:00"
 }
