@@ -49,6 +49,7 @@ Supply an absolute unused path ending in `.capture` on first save or to create a
 | `add_annotation` | `documentID`, `revision`, `kind`, `properties` | Add an arrow, rectangle, ellipse, freehand highlight, numbered step or text box; return its ID |
 | `update_annotation` | `documentID`, `revision`, `annotationID`, `properties` | Update supplied properties while retaining the annotation ID |
 | `delete_annotation` | `documentID`, `revision`, `annotationID` | Remove an annotation |
+| `redact_region` | `documentID`, `revision`, `bounds` | Create a separate windowless document with an opaque black rectangle permanently applied after flattening all annotations. The source remains unchanged. |
 | `blur_region` | `documentID`, `revision`, `bounds` | Blur base-image pixels; optional `radius` defaults to 16 |
 | `crop_document` | `documentID`, `revision`, `bounds` | Flatten and crop the image, clearing editable annotations |
 | `undo`, `redo` | `documentID`, `revision` | Change history position and return a fresh revision |
@@ -80,6 +81,8 @@ imageY = originY + previewY * imagePixelsPerPreviewPixelY
 ```
 
 The mapping fields are returned in `preview`. The PNG has no selection handles or other window decorations.
+
+For redaction, pass `redact_region` a rectangle wholly inside `canvasBounds` in source coordinates. Fractional edges round outward. Use the **returned document ID and revision** for every subsequent operation. The new origin is the top left of the flattened canvas, including any expanded margins. Inspect the new bounds before redacting another area. Preview the final copy and check for exposed details before calling `save_document` with a fresh path or `export_image`. The copy has no prior annotations or undo history. The original session, files and earlier previews still contain the original information.
 
 Use `replace_source_image` on visible or windowless documents to refresh a screenshot. By default a mismatch with the oriented pixel dimensions of `imageSize` returns `dimension_mismatch` without changing the revision. Pass `fitToWidth: true` to scale proportionally to the current source width. The height rounds to the nearest pixel. Annotation IDs, styles, offsets from the top left and the save destination stay unchanged. A shorter image can leave annotations outside the source, expanding the exported canvas. Preview before saving or exporting. Any blur or markings baked into the old source are gone and may need to be reapplied.
 

@@ -9,7 +9,7 @@ The goal is a fast, light-mode editor for common screenshot markup:
 - arrows
 - numbered steps (press N or Option-N and click repeatedly, then Esc to select and move)
 - text
-- blur
+- blur and permanent redaction
 - crop
 - rectangles and ellipses
 - copy flattened image to clipboard
@@ -172,6 +172,14 @@ Choose **File → Save Editable Document…** to save a new `.capture` package. 
 To refresh a screenshot, choose **File → Replace Source Image…** and select the new image. If its dimensions differ, Capture shows the resulting size and asks before replacing. The image scales proportionally to the original width. Annotations keep their offsets from the top left, so check their alignment. Check the new pixels for sensitive information and reapply any blur before sharing. Command-Z restores the previous image. Save still targets the original document, so use Save Editable Document to create a separate copy.
 
 For a side-by-side comparison, open the first image and choose **File → Compare Before and After…**. Pick an image or `.capture` document for the right side. Capture opens a new document and aligns the images at the top without scaling. The two images form one background. The labels and annotations from both documents remain editable. Press Command-S to save the comparison.
+
+### Make blurs permanent
+
+Use **Blur** to mark sensitive areas. Adjust with Undo and Redo, then choose **File → Make Blurs into Permanent Redactions** before closing the document. Capture replaces those areas with opaque black pixels in the current base image and clears undo and redo history. All other annotations remain editable, including text over a redacted area.
+
+Review annotations for sensitive information before sharing. Command-S saves to the usual destination. The file on disk stays unchanged until you save. Earlier exports and clipboard copies may still contain sensitive information. If you reopen an image with ordinary blur already applied, mark those areas again because the file does not record blur boundaries.
+
+### Command line
 
 The app executable also works from a terminal without opening a window. From a source checkout, substitute `.build/DerivedData/Build/Products/Debug/Capture.app` for the installed app.
 

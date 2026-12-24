@@ -662,7 +662,7 @@ final class AnnotationCanvasView: NSView {
            annotation is HighlightAnnotation || annotation.bounds.width > 4 || annotation.bounds.height > 4 {
             if annotation is BlurAnnotation {
                 state.applyBlur(annotation.bounds)
-                statusHandler?("Blurred image")
+                statusHandler?("Blur applied. Use File → Make Blurs into Permanent Redactions before closing.")
                 return
             }
             state.addAnnotation(annotation, select: true)

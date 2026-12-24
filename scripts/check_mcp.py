@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
                          'elicitation': {'form': {}, 'url': {}}})
         assert client.rpc('ping', {}) == {}
         names = {t['name'] for t in client.rpc('tools/list', {})['tools']}
-        assert len(names) == 19 and {'blur_region', 'preview_document', 'copy_image'} <= names
+        assert len(names) == 20 and {'blur_region', 'preview_document', 'copy_image'} <= names
         client.tool('open_image', {'path': 42}, error='invalid_arguments')
         client.tool('list_documents', {'unexpected': True}, error='invalid_arguments')
         client.tool('unknown_tool', {}, error='unknown_tool')
@@ -99,6 +99,9 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         assert first['canvasBounds']['x'] < -50
         inspected, _ = client.tool('inspect_document', {'documentID': second['documentID']})
         assert not inspected['annotations'], 'Commands must not follow frontmost window'
+        redacted, _ = client.tool('redact_region', dict(args(), bounds=first['canvasBounds']))
+        assert redacted['windowless'] and not redacted['annotations'] and not redacted['canUndo']
+        client.tool('close_document', {key: redacted[key] for key in ('documentID', 'revision')})
         preview, result = client.tool('preview_document', {'documentID': doc})
         assert preview['revision'] == rev and preview['preview']['originX'] < 0
         png = base64.b64decode(result['content'][1]['data'])
@@ -161,7 +164,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
                           'CaptureFixtureFolder': str(lazy_folder)}, output)
         lazy = Client(executable=str(bundled_helper), socket_directory=None, bufsize=0)
         assert lazy.rpc('ping', {}) == {}
-        assert len(lazy.rpc('tools/list', {})['tools']) == 19
+        assert len(lazy.rpc('tools/list', {})['tools']) == 20
         assert not (lazy_folder / 'launches').exists(), 'Initialize/ping/list must not launch the app'
         lazy.tool('unknown_tool', error='unknown_tool')
         lazy.tool('open_image', {'path': 42}, error='invalid_arguments')
@@ -204,6 +207,27 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         def preview(session):
             _, result = lazy.tool('preview_document', {'documentID': session['documentID']})
             return base64.b64decode(result['content'][1]['data'])
+        region = saved['canvasBounds']
+        lazy.tool('redact_region', dict(current(marked), bounds=region), error='stale_revision')
+        lazy.tool('redact_region', dict(current(saved), bounds=dict(region, x=region['x'] - 1)), error='invalid_bounds')
+        safe, _ = lazy.tool('redact_region', dict(current(saved), bounds=region))
+        assert safe['windowless'] and safe['documentID'] != saved['documentID']
+        assert not safe['annotations'] and not safe['canUndo'] and not safe['canRedo']
+        lazy.tool('undo', current(safe), error='nothing_to_undo')
+        safe_path = lazy_folder / 'safe.capture'
+        safe, _ = lazy.tool('save_document', dict(current(safe), path=str(safe_path)))
+        assert not json.loads((safe_path / 'document.json').read_text())['annotations']
+        safe_preview = preview(safe)
+        artifact = Path('artifacts/verification/redaction') / folder.name
+        artifact.mkdir(parents=True)
+        shutil.copytree(safe_path, artifact / 'safe.capture')
+        (artifact / 'preview.png').write_bytes(safe_preview)
+        assert safe_preview != preview(saved)
+        lazy.tool('close_document', current(safe))
+        reopened, _ = lazy.tool('open_document', {'path': str(safe_path)})
+        assert preview(reopened) == safe_preview and not reopened['canUndo']
+        lazy.tool('close_document', current(reopened))
+        print('PASS: redacted session saves and reopens without original annotations or undo history')
         fitted, _ = lazy.tool('replace_source_image', dict(current(saved), path=wrong, fitToWidth=True))
         assert fitted['imageSize'] == {'width': 640, 'height': 349}
         assert fitted['annotations'] == marked['annotations']
@@ -213,6 +237,9 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         replaced, _ = lazy.tool('replace_source_image', dict(current(saved), path=replacement))
         assert replaced['annotations'] == marked['annotations']
         after = preview(replaced)
+        black, _ = lazy.tool('redact_region', dict(current(replaced), bounds=region))
+        assert preview(black) == safe_preview
+        lazy.tool('close_document', current(black))
         assert before != after and saved['revision'] != replaced['revision']
         restored, _ = lazy.tool('undo', current(replaced))
         assert preview(restored) == before
@@ -252,7 +279,7 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         wait_for(lambda: not socket.exists())
         lazy.tool('list_documents', error='connection_unavailable')
         lazy.tool('list_documents', error='connection_unavailable')
-        assert lazy.rpc('ping', {}) == {} and len(lazy.rpc('tools/list', {})['tools']) == 19
+        assert lazy.rpc('ping', {}) == {} and len(lazy.rpc('tools/list', {})['tools']) == 20
         assert (lazy_folder / 'launches').read_text() == '1', 'Quit must not trigger another launch'
         print('PASS: discovery and invalid calls leave app closed; concurrent first calls launch once; existing app reuse and explicit quit respected')
 

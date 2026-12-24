@@ -17,8 +17,14 @@ final class AgentDocument {
     private var file: EditableDocument?
     private var windowless = false
 
-    static func windowless(comparison: ImageComparison) -> AgentDocument {
-        let state = comparison.makeState()
+    func redactedCopy(_ args: [String: Any]) throws -> AgentDocument {
+        guard args["revision"] as? String == revision else { throw AgentError("stale_revision", "Inspect the source again.") }
+        let rect = try rectangle(args["bounds"]!)
+        guard state.canvasBounds.contains(rect) else { throw AgentError("invalid_bounds", "Select an area entirely inside the canvas.") }
+        return try .windowless(state: ImageRenderer.redactedCopy(of: state, covering: [rect]))
+    }
+
+    static func windowless(state: AnnotationDocumentState) -> AgentDocument {
         let session = AgentDocument(state: state)
         session.windowless = true
         state.revisionDidChange = { [weak session] _ in session?.didChange() }

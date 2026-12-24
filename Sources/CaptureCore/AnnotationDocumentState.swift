@@ -12,6 +12,7 @@ public final class AnnotationDocumentState {
         let imageSize: CGSize
         let annotations: [Annotation]
         let cropRect: CGRect?
+        let blurRegions: [CGRect]
         let selectedAnnotationID: UUID?
         let revisionID: UUID
     }
@@ -29,6 +30,8 @@ public final class AnnotationDocumentState {
     }
     public var selectionDidChange: (() -> Void)?
     public var annotations: [Annotation] = []
+    // Blur is baked into the image. Only this editing session knows its boundaries.
+    public private(set) var blurRegions: [CGRect] = []
     public private(set) var cropRect: CGRect?
     public private(set) var revisionID = UUID()
     public var revisionDidChange: ((UUID) -> Void)?
@@ -56,6 +59,7 @@ public final class AnnotationDocumentState {
 
 extension AnnotationDocumentState {
     public func load(image: NSImage) {
+        blurRegions.removeAll()
         baseImage = image
         baseCGImage = image.cgImageForRendering()
         if let cgImage = baseCGImage {
@@ -128,6 +132,7 @@ extension AnnotationDocumentState {
             cropRect = cropRect?.offsetBy(dx: 0, dy: dy)
         }
         imageSize = size
+        blurRegions.removeAll()
         baseCGImage = replacement
         baseImage = NSImage(cgImage: replacement, size: size)
     }
@@ -163,6 +168,25 @@ extension AnnotationDocumentState {
         self.selectedAnnotationID = nil
     }
 
+    /// Commit only the base pixels. Earlier snapshots could restore sensitive content.
+    public func makeBlursPermanent() throws {
+        guard !blurRegions.isEmpty else { return }
+        try EditableDocument.checkSize(imageSize)
+        let bounds = CGRect(origin: .zero, size: imageSize)
+        guard let source = baseCGImage,
+              let result = ImageRenderer.composite(source, size: imageSize, annotations: [],
+                  crop: bounds, outputSize: imageSize, redactions: blurRegions) else {
+            throw EditableError.unsupported
+        }
+        baseCGImage = result
+        baseImage = NSImage(cgImage: result, size: imageSize)
+        blurRegions.removeAll()
+        undoStack.removeAll()
+        redoStack.removeAll()
+        revisionID = UUID()
+        revisionDidChange?(revisionID)
+    }
+
     public func applyBlur(_ rect: CGRect, radius: CGFloat = 16) {
         guard let originalCGImage = baseCGImage else { return }
         let imageBounds = CGRect(origin: .zero, size: imageSize)
@@ -187,6 +211,7 @@ extension AnnotationDocumentState {
         context.draw(blurred, in: normalized)
         guard let updated = context.makeImage() else { return }
         recordUndoSnapshot()
+        blurRegions.append(normalized)
         baseCGImage = updated
         baseImage = NSImage(cgImage: updated, size: imageSize)
         selectedAnnotationID = nil
@@ -304,6 +329,12 @@ extension AnnotationDocumentState {
               let croppedCGImage = croppedImage.cgImageForRendering() else { return }
         recordUndoSnapshot()
         baseImage = croppedImage
+        blurRegions = blurRegions.compactMap { region in
+            let visible = region.intersection(clamped)
+            guard !visible.isEmpty else { return nil }
+            return visible.offsetBy(dx: -clamped.minX, dy: -clamped.minY).integral
+                .intersection(CGRect(x: 0, y: 0, width: croppedCGImage.width, height: croppedCGImage.height))
+        }
         baseCGImage = croppedCGImage
         imageSize = CGSize(width: croppedCGImage.width, height: croppedCGImage.height)
         annotations.removeAll()
@@ -354,6 +385,7 @@ private extension AnnotationDocumentState {
             imageSize: imageSize,
             annotations: annotations.map { $0.copyAnnotation() },
             cropRect: cropRect,
+            blurRegions: blurRegions,
             selectedAnnotationID: selectedAnnotationID,
             revisionID: revisionID
         )
@@ -364,6 +396,7 @@ private extension AnnotationDocumentState {
         baseCGImage = snapshot.baseCGImage
         imageSize = snapshot.imageSize
         annotations = snapshot.annotations.map { $0.copyAnnotation() }
+        blurRegions = snapshot.blurRegions
         cropRect = snapshot.cropRect
         selectedAnnotationID = snapshot.selectedAnnotationID
         revisionID = snapshot.revisionID

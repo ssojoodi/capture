@@ -19,6 +19,115 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testInPlaceRedactionSavesOnlyBlackenedBaseAndRetainsEditableMarks() throws {
+        let state = AnnotationDocumentState()
+        let url = try temporaryDirectory().appendingPathComponent("working.capture")
+        try FileManager.default.copyItem(at: fixture("styles"), to: url)
+        let document = try EditableDocument.open(url, in: state)
+        let marks = state.annotations
+        let original = try CapturePackage(reading: url)
+        state.applyBlur(CGRect(x: 10, y: 10, width: 35, height: 20))
+        state.applyBlur(CGRect(x: 90, y: 40, width: 50, height: 40))
+        state.selectedAnnotationID = marks[0].id
+        state.deleteSelectedAnnotation()
+        XCTAssertTrue(state.undo())
+        let selected = state.annotations[0]
+        try state.makeBlursPermanent()
+        XCTAssertTrue(state.annotations[0] === selected)
+        XCTAssertFalse(state.undo() || state.redo())
+        XCTAssertTrue(state.blurRegions.isEmpty)
+        XCTAssertEqual(try CapturePackage(reading: url), original)
+        try document.save(state)
+        let saved = try CapturePackage(reading: url)
+        XCTAssertNotEqual(saved.sourcePNG, original.sourcePNG)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: saved.sourcePNG))
+        for (x, y) in [(12, 80), (110, 28)] {
+            let pixel = try XCTUnwrap(bitmap.colorAt(x: x, y: y))
+            XCTAssertEqual([pixel.redComponent, pixel.greenComponent, pixel.blueComponent, pixel.alphaComponent], [0, 0, 0, 1])
+        }
+        let reopened = AnnotationDocumentState()
+        _ = try EditableDocument.open(url, in: reopened)
+        XCTAssertEqual(reopened.annotations.map(\.id), marks.map(\.id))
+        reopened.selectedAnnotationID = marks[0].id
+        reopened.deleteSelectedAnnotation()
+        XCTAssertEqual(reopened.annotations.count, marks.count - 1)
+        XCTAssertTrue(reopened.undo())
+        XCTAssertFalse(reopened.undo())
+        XCTAssertEqual(reopened.imageData(), state.imageData())
+    }
+
+    func testBlurRegionsFollowCropAndResetWithSource() throws {
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        let original = try XCTUnwrap(state.baseCGImage)
+        let area = CGRect(x: 10, y: 10, width: 40, height: 20)
+        state.applyBlur(area)
+        state.applyBlur(CGRect(x: 100, y: 50, width: 30, height: 25))
+        state.applyCrop(CGRect(x: 20, y: 5, width: 60, height: 50))
+        XCTAssertEqual(state.blurRegions, [CGRect(x: 0, y: 5, width: 30, height: 20)])
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual(state.blurRegions.count, 2)
+        try state.replaceSourceImage(original)
+        XCTAssertTrue(state.blurRegions.isEmpty)
+        XCTAssertTrue(state.undo())
+        XCTAssertEqual(state.blurRegions.first, area)
+        _ = try EditableDocument.open(fixture("styles"), in: state)
+        XCTAssertTrue(state.blurRegions.isEmpty)
+        XCTAssertThrowsError(try ImageRenderer.redactedCopy(of: state, covering: state.blurRegions))
+    }
+
+    func testRedactedCopyDiscardsHiddenPixelsTextAndHistory() throws {
+        let folder = try temporaryDirectory()
+        var baseline: [Data]?
+        for secret in ["PRIVATE-A", "PRIVATE-B"] {
+            let context = try XCTUnwrap(CGContext(data: nil, width: 240, height: 160,
+                bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 240, height: 160))
+            context.setFillColor(gray: secret == "PRIVATE-A" ? 0.2 : 0.8, alpha: 1)
+            context.fill(CGRect(x: 20, y: 90, width: 190, height: 50))
+            let state = AnnotationDocumentState()
+            state.load(image: NSImage(cgImage: try XCTUnwrap(context.makeImage()), size: .zero))
+            state.addAnnotation(TextAnnotation(bounds: CGRect(x: 25, y: 95, width: 180, height: 40),
+                text: secret, fontSize: 16, textColor: .red, backgroundColor: .clear, drawsBackground: false), select: false)
+            state.applyBlur(CGRect(x: 20.4, y: 90.4, width: 95, height: 49.2))
+            state.applyBlur(CGRect(x: 115, y: 90, width: 95, height: 50))
+            XCTAssertEqual(state.blurRegions.count, 2)
+            let original = state.imageData()
+            XCTAssertThrowsError(try ImageRenderer.redactedCopy(of: state, covering: [CGRect(x: -1, y: 0, width: 10, height: 10)]))
+            let copy = try ImageRenderer.redactedCopy(of: state, covering: state.blurRegions)
+            XCTAssertEqual(state.imageData(), original)
+            XCTAssertTrue(state.canUndo)
+            XCTAssertFalse(copy.undo() || copy.redo())
+            XCTAssertTrue(copy.annotations.isEmpty)
+            let url = folder.appendingPathComponent(secret + ".capture")
+            _ = try EditableDocument.create(url, from: copy)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: url.path).sorted(), ["document.json", "source.png"])
+            let package = try CapturePackage(reading: url)
+            XCTAssertTrue(package.document.annotations.isEmpty)
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: package.sourcePNG))
+            for y in 0..<160 {
+                for x in 0..<240 {
+                    let color = try XCTUnwrap(bitmap.colorAt(x: x, y: y))
+                    let expected: CGFloat = (20..<210).contains(x) && (20..<70).contains(y) ? 0 : 1
+                    guard color.alphaComponent == 1, color.redComponent == expected,
+                          color.blueComponent == expected, color.greenComponent == expected else {
+                        return XCTFail("Unexpected pixel at (\(x), \(y))")
+                    }
+                }
+            }
+            let reopened = AnnotationDocumentState()
+            _ = try EditableDocument.open(url, in: reopened)
+            XCTAssertFalse(reopened.canUndo || reopened.canRedo)
+            let rendered = try EditableDocument.renderPNG(url)
+            XCTAssertEqual(reopened.imageData(), rendered)
+            let outputs = [package.sourcePNG, try Data(contentsOf: url.appendingPathComponent("document.json")), rendered]
+            if let baseline { XCTAssertEqual(outputs, baseline) }
+            baseline = outputs
+        }
+    }
+
     func testComparisonCopiesSharedIDsAndRoundTripsEditableLabels() throws {
         let input = try ImageComparison.Input(packageAt: fixture("arrow"))
         let comparison = try ImageComparison(before: input, after: input)

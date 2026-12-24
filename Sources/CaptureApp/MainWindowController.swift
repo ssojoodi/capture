@@ -612,6 +612,17 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         try ImageComparison(before: .init(state: state), after: LocalImage.comparisonInput(url))
     }
 
+    @objc func makeBlursPermanent(_ sender: Any?) {
+        guard !state.blurRegions.isEmpty, !canvasView.isAgentBusy else { return }
+        do {
+            try state.makeBlursPermanent()
+            canvasView.needsDisplay = true
+            statusLabel.stringValue = "Blurs blacked out. Review editable annotations before saving. Undo history cleared."
+        } catch {
+            statusLabel.stringValue = "Couldn’t apply redactions. Image unchanged."
+        }
+    }
+
     func prepareComparison() {
         isNewComparison = true
         canvasView.zoomToFit()
@@ -798,6 +809,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         if menuItem.action == #selector(selectThickness(_:)) {
             menuItem.state = canvasView.canChangeSize && canvasView.selectedSizePreset?.rawValue == menuItem.tag ? .on : .off
             return canvasView.canChangeSize
+        }
+        if menuItem.action == #selector(makeBlursPermanent(_:)) {
+            return !state.blurRegions.isEmpty && !canvasView.isAgentBusy
         }
         if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
         if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) {

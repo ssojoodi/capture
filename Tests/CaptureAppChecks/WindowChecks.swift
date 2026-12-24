@@ -74,6 +74,38 @@ enum WindowChecks {
         let reference = URL(fileURLWithPath: "artifacts/verification/native-styles.png")
         try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(), withIntermediateDirectories: true)
         try state.imageData()!.write(to: reference)
+        let command = NSMenuItem(title: "Make Blurs into Permanent Redactions",
+            action: #selector(MainWindowController.makeBlursPermanent(_:)), keyEquivalent: "")
+        precondition(!controller.validateMenuItem(command))
+        controller.selectTool(NSToolbarItem(itemIdentifier: .init("blur")))
+        let redactionView = canvas(in: controller.window!)
+        let start = redactionView.convert(NSPoint(x: redactionView.bounds.midX - 24, y: redactionView.bounds.midY - 12), to: nil)
+        redactionView.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: start, modifierFlags: [],
+            timestamp: 0, windowNumber: controller.window!.windowNumber, context: nil, eventNumber: 0,
+            clickCount: 1, pressure: 1)!)
+        finishTextDrag(redactionView, from: start, size: CGSize(width: 48, height: 24))
+        precondition(controller.validateMenuItem(command))
+        state.applyBlur(CGRect(x: 12, y: 12, width: 57, height: 22))
+        precondition(state.undo() && state.blurRegions.count == 1)
+        precondition(state.undo() && !controller.validateMenuItem(command))
+        precondition(state.redo() && controller.validateMenuItem(command))
+        precondition(state.redo())
+        let window = controller.window
+        let ids = state.annotations.map(\.id)
+        let originalRevision = state.revisionID
+        let visibleWindows = NSApp.windows.filter(\.isVisible).count
+        controller.makeBlursPermanent(nil)
+        precondition(controller.window === window && window!.isDocumentEdited && window!.representedURL == fixture)
+        precondition(NSApp.windows.filter(\.isVisible).count == visibleWindows)
+        precondition(!state.canUndo && !state.canRedo && state.revisionID != originalRevision)
+        precondition(state.annotations.map(\.id) == ids && !controller.validateMenuItem(command))
+        let safeURL = root.appendingPathComponent("safe.capture")
+        precondition(controller.writeEditable(to: safeURL))
+        let safePNG = try EditableDocument.renderPNG(safeURL)
+        precondition(safePNG == state.imageData())
+        try safePNG.write(to: reference.deletingLastPathComponent().appendingPathComponent("native-redacted.png"))
+        precondition(controller.openDroppedFile(fixture))
+        print("PASS: in-place redaction preserves annotations and clears history")
         let pair = try controller.comparison(with: URL(fileURLWithPath: "Format/examples/steps.capture"))
         let result = (NSApp.delegate as! AppDelegate).showDocument(comparison: pair)
         precondition(result.window!.isDocumentEdited)
@@ -139,6 +171,7 @@ enum WindowChecks {
         app.mainMenu = AppMenu.makeMenu()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             autoreleasepool {
+                let initialWindow = app.windows.first { $0.windowController is MainWindowController }!
                 runToolPreferencesChecks()
                 runAgentChecks()
                 runUpdateChecks()
@@ -164,6 +197,8 @@ enum WindowChecks {
                 if ProcessInfo.processInfo.environment["CAPTURE_RELEASE_SCREENSHOT"] == "1" {
                     captureReleasePreview()
                 }
+                // Closing the last temporary document can leave AppKit without a key window.
+                initialWindow.makeKeyAndOrderFront(nil)
                 runChecks(app: app, delegate: delegate)
             }
             precondition(closedController == nil, "Closed canvas controller was retained")
