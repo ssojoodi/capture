@@ -63,7 +63,7 @@ Review upstream changes when upgrading dependencies, investigating MCP compatibi
 
 - Build the Release helper for `arm64` with `-Osize`. Measure after the same symbol stripping used by release packaging. Do not compare a Debug or universal binary against a stripped arm64 binary.
 - Run `scripts/check_mcp.py <candidate-helper> <compiled-AgentFixture>` for initialize/list/call, all tool operations, exports, invalid requests, stale/busy errors, multiple clients, opt-in changes and socket cleanup. It also checks passive discovery, concurrent first-call launch, reuse and explicit quit.
-- Run `python3 scripts/check_codex_mcp.py <candidate-helper>` to verify installed Codex connects and discovers all 19 tools using temporary configuration.
+- Run `python3 scripts/check_codex_mcp.py <candidate-helper>` to verify installed Codex connects and discovers all 20 tools using temporary configuration.
 - Run native window checks separately from other app-launch tests to avoid focus conflicts. Run core Xcode tests and `make check-release` when integrating the subset into release packaging.
 - Verify app, framework and helper architectures and matching dSYMs. Test the stripped helper, not only the unstripped compiler output.
 - Confirm excluded transport code and EventSource are absent using the unstripped candidate's symbols or a linker map. Symbol absence in an already stripped binary alone is not proof.
