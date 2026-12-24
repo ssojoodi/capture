@@ -171,15 +171,19 @@ Choose **File → Save Editable Document…** to save a new `.capture` package. 
 
 To refresh a screenshot, choose **File → Replace Source Image…** and select the new image. If its dimensions differ, Capture shows the resulting size and asks before replacing. The image scales proportionally to the original width. Annotations keep their offsets from the top left, so check their alignment. Check the new pixels for sensitive information and reapply any blur before sharing. Command-Z restores the previous image. Save still targets the original document, so use Save Editable Document to create a separate copy.
 
+For a side-by-side comparison, open the first image and choose **File → Compare Before and After…**. Pick an image or `.capture` document for the right side. Capture opens a new document and aligns the images at the top without scaling. The two images form one background. The labels and annotations from both documents remain editable. Press Command-S to save the comparison.
+
 The app executable also works from a terminal without opening a window. From a source checkout, substitute `.build/DerivedData/Build/Products/Debug/Capture.app` for the installed app.
 
 ```sh
 capture=/Applications/Capture.app/Contents/MacOS/Capture
 "$capture" validate Format/examples/styles.capture
 "$capture" render Format/examples/styles.capture -o styles.png
+"$capture" compare Format/examples/styles.capture Format/examples/steps.capture -o review.capture
+"$capture" render review.capture -o review.png
 ```
 
-Validation checks the manifest and source. Rendering additionally limits the expanded canvas to 16,384 pixels per side and 32 megapixels. Use `--force` after the output path to replace a generated PNG. Exit codes are 0 for success, 1 for document or output errors and 2 for usage errors. Run `bash scripts/check_cli.sh` after a Debug build to exercise both commands. Run this check inside the agent sandbox without elevation so an accidental GUI registration during rendering fails the check.
+Validation checks the manifest and source. Comparisons require a new output path. Rendering and comparison limit the expanded canvas to 16,384 pixels per side and 32 megapixels. Use `--force` after the output path to replace a generated PNG. Exit codes are 0 for success, 1 for document or output errors and 2 for usage errors. Run `bash scripts/check_cli.sh` after a Debug build to exercise all three commands. Run this check inside the agent sandbox without elevation so an accidental GUI registration during rendering fails the check.
 
 ### Review an agent’s annotations
 

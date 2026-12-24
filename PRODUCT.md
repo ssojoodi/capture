@@ -23,7 +23,7 @@ The source document travels with the repository. A reviewer needs only the PNG.
 
 ## Where to invest
 
-Maintain a real documentation page across a UI change. Explore permanent redaction, before-and-after comparisons and shared styles as that workflow exposes needs. Measure how much work it takes to revise a screenshot and whether a second contributor can reproduce the result.
+Maintain a real documentation page across a UI change. Compare the original and revised screenshots side by side. Explore permanent redaction and shared styles as that workflow exposes needs. Measure how much work it takes to revise a screenshot and whether a second contributor can reproduce the result.
 
 ## Today
 

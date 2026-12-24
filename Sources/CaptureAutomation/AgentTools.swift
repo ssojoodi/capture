@@ -17,6 +17,7 @@ public enum AgentTools {
         }
         return [
             tool("list_documents", "List open documents, IDs, revisions and busy state. Agent control must be enabled.", [:], []),
+            tool("compare_images", "Create a new windowless Before/After comparison from two absolute local image or .capture paths. Preserve editable annotations and labels. Use save_document to persist.", ["beforePath": string, "afterPath": string], ["beforePath", "afterPath"]),
             tool("create_document", "Start a windowless editable document from an absolute local image path. Use save_document to persist.", ["path": string], ["path"]),
             tool("open_document", "Open a local .capture package without a window.", ["path": string], ["path"]),
             tool("save_document", "Save a windowless document. Supply an absolute unused .capture path on first save or for a copy. Omit path to update the original if unchanged.", revision.merging(["path": string]) { _, v in v }, ["documentID", "revision"]),

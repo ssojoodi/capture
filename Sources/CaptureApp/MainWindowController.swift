@@ -15,6 +15,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private var keyMonitor: Any?
     private var sourceURL: URL?
     private var editable: EditableDocument?
+    private var isNewComparison = false
     private static let packageType = UTType(exportedAs: "com.sojoodi.capture.document", conformingTo: .package)
     private var sourceFormat: RasterImageFormat?
     private var savedRevisionID: UUID?
@@ -587,6 +588,37 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         }
     }
 
+    @objc func compareImages(_ sender: Any?) {
+        guard state.hasImage, let delegate = NSApp.delegate as? AppDelegate else { return }
+        canvasView.commitTextEditing()
+        let panel = NSOpenPanel()
+        panel.title = "Compare Before and After"
+        panel.message = "The current canvas is Before. Choose an image or Capture document for After."
+        panel.prompt = "Compare"
+        panel.allowedContentTypes = [.jpeg, .png, .tiff, .bmp, .gif, Self.packageType]
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            delegate.showDocument(comparison: try comparison(with: url))
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t create the comparison"
+            alert.informativeText = (error as? AgentError)?.message ?? error.localizedDescription
+            alert.runModal()
+        }
+    }
+
+    func comparison(with url: URL) throws -> ImageComparison {
+        try ImageComparison(before: .init(state: state), after: LocalImage.comparisonInput(url))
+    }
+
+    func prepareComparison() {
+        isNewComparison = true
+        canvasView.zoomToFit()
+        statusLabel.stringValue = "Double-click a label to edit it. Save to keep the comparison editable."
+        updateDocumentPresentation()
+    }
+
     @objc func replaceSourceImage(_ sender: Any?) {
         guard state.hasImage else { return }
         canvasView.commitTextEditing()
@@ -768,7 +800,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             return canvasView.canChangeSize
         }
         if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
-        if menuItem.action == #selector(replaceSourceImage(_:)) {
+        if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) {
             return state.hasImage && !canvasView.isAgentBusy
         }
         if menuItem.action == #selector(shareImage(_:)) {
@@ -856,7 +888,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         guard state.hasImage else { return false }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [Self.packageType]
-        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? "annotation") + ".capture"
+        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? (isNewComparison ? "comparison" : "annotation")) + ".capture"
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         return writeEditable(to: url)
     }
@@ -868,6 +900,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             } else {
                 editable = try EditableDocument.create(url, from: state)
             }
+            isNewComparison = false
             sourceURL = url
             sourceFormat = nil
             savedRevisionID = state.revisionID
@@ -910,6 +943,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func finishLoading(_ message: String) {
+        isNewComparison = false
         savedRevisionID = state.revisionID
         canvasView.toolDidChange()
         canvasView.zoomToFit()
@@ -936,7 +970,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func saveAsCurrentImage() -> Bool {
-        if editable != nil { return saveEditableAs() }
+        if editable != nil || isNewComparison { return saveEditableAs() }
         canvasView.commitTextEditing()
         guard state.hasImage else {
             statusLabel.stringValue = "Nothing to save"
@@ -1018,7 +1052,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func updateDocumentPresentation() {
         guard let window else { return }
         window.representedURL = sourceURL
-        window.title = sourceURL?.lastPathComponent ?? AppMenu.appName
+        window.title = sourceURL?.lastPathComponent ?? (isNewComparison ? "Before and After" : AppMenu.appName)
         window.isDocumentEdited = hasUnsavedChanges
     }
 

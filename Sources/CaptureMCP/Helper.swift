@@ -81,7 +81,7 @@ struct CaptureMCP {
                     let name = definition["name"] as! String
                     let readOnly = ["list_documents", "inspect_document", "preview_document"].contains(name)
                     return Tool(name: name, description: (definition["description"] as! String), inputSchema: schema,
-                        annotations: .init(readOnlyHint: readOnly, destructiveHint: !readOnly && !["open_image", "add_annotation", "create_document", "open_document"].contains(name),
+                        annotations: .init(readOnlyHint: readOnly, destructiveHint: !readOnly && !["open_image", "compare_images", "add_annotation", "create_document", "open_document"].contains(name),
                                            idempotentHint: readOnly, openWorldHint: false))
                 }
                 return .init(tools: tools)

@@ -17,6 +17,14 @@ final class AgentDocument {
     private var file: EditableDocument?
     private var windowless = false
 
+    static func windowless(comparison: ImageComparison) -> AgentDocument {
+        let state = comparison.makeState()
+        let session = AgentDocument(state: state)
+        session.windowless = true
+        state.revisionDidChange = { [weak session] _ in session?.didChange() }
+        return session
+    }
+
     static func windowless(path: String, package: Bool) throws -> AgentDocument {
         let state = AnnotationDocumentState()
         let session = AgentDocument(state: state)
@@ -317,6 +325,15 @@ final class AgentDocument {
 
 /// Decode the same upright pixel grid for the editor and agent commands.
 enum LocalImage {
+    static func comparisonInput(_ url: URL) throws -> ImageComparison.Input {
+        if url.pathExtension == "capture" { return try .init(packageAt: url) }
+        return try .init(image: pixels(at: url))
+    }
+
+    static func compare(_ before: URL, _ after: URL) throws -> ImageComparison {
+        try ImageComparison(before: comparisonInput(before), after: comparisonInput(after))
+    }
+
     static func pixels(at url: URL) throws -> CGImage {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Check that installed Codex can initialize Capture and discover all 18 MCP tools.
+# Check that installed Codex can initialize Capture and discover all 19 MCP tools.
 # Run manually after building: python3 scripts/check_codex_mcp.py <path-to-capture-mcp>.
 # Requires Codex on PATH. Uses temporary configuration; makes no model calls or changes to user configuration.
 # Optional development check only; not packaged with Capture.
@@ -45,8 +45,8 @@ with tempfile.TemporaryDirectory(prefix='capture-codex-check-') as tmp:
             result = request(3, 'mcpServerStatus/list', {'serverName': 'capture', 'threadId': thread['thread']['id']})
             capture = next(server for server in result['data'] if server['name'] == 'capture')
             print(json.dumps({'toolCount': len(capture['tools']), 'toolsError': capture.get('toolsError'), 'runtimeStatus': capture.get('runtimeStatus'), 'serverInfo': capture.get('serverInfo')}))
-            assert capture.get('runtimeStatus') == 'connected' and not capture.get('toolsError') and len(capture['tools']) == 18, 'Codex did not discover Capture tools'
-            print('PASS: installed Codex initializes Capture and discovers all 18 tools')
+            assert capture.get('runtimeStatus') == 'connected' and not capture.get('toolsError') and len(capture['tools']) == 19, 'Codex did not discover Capture tools'
+            print('PASS: installed Codex initializes Capture and discovers all 19 tools')
         finally:
             process.terminate()
             try: process.wait(timeout=5)

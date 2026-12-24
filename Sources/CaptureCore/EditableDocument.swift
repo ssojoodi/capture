@@ -32,7 +32,7 @@ public final class EditableDocument {
         return EditableDocument(url: url, package: content.package, original: state.baseCGImage)
     }
 
-    private struct Content {
+    struct Content {
         let package: CapturePackage
         let image: CGImage
         let marks: [Annotation]
@@ -56,15 +56,11 @@ public final class EditableDocument {
     /// Keep both ends of the command-line pipeline in ImageIO.
     public static func renderPNG(_ url: URL) throws -> Data {
         let content = try Content(url)
-        let data = NSMutableData()
         guard let image = ImageRenderer.composite(content.image, size: content.size, annotations: content.marks,
-                                                  crop: content.canvas, outputSize: content.canvas.size),
-              let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
+                                                  crop: content.canvas, outputSize: content.canvas.size) else {
             throw EditableError.unsupported
         }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw EditableError.unsupported }
-        return data as Data
+        return try image.encodedPNG()
     }
 
     public static func create(_ url: URL, from state: AnnotationDocumentState) throws -> EditableDocument {
@@ -104,22 +100,36 @@ extension AnnotationDocumentState {
     fileprivate func package(reusing bytes: Data? = nil) throws -> CapturePackage {
         try EditableDocument.checkSize(canvasBounds.size)
         guard let baseCGImage else { throw EditableError.unsupported }
-        let marks = try annotations.map { try CaptureDocument.Mark($0, height: imageSize.height) }
-        return try CapturePackage(document: .init(annotations: marks), sourcePNG: bytes ?? baseCGImage.packagePNG())
+        return try CapturePackage(image: baseCGImage, annotations: annotations, reusing: bytes)
+    }
+}
+
+extension CapturePackage {
+    init(image: CGImage, annotations: [Annotation], reusing bytes: Data? = nil) throws {
+        let marks = try annotations.map { try CaptureDocument.Mark($0, height: CGFloat(image.height)) }
+        try self.init(document: .init(annotations: marks), sourcePNG: bytes ?? image.packagePNG())
     }
 }
 
 private extension CGImage {
+    func encodedPNG() throws -> Data {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
+            throw EditableError.unsupported
+        }
+        CGImageDestinationAddImage(destination, self, nil)
+        guard CGImageDestinationFinalize(destination) else { throw EditableError.unsupported }
+        return data as Data
+    }
+
     func packagePNG() throws -> Data {
         guard width <= 16384, height <= 16384, width * height <= 32_000_000 else { throw EditableError.size }
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
             bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw EditableError.unsupported }
         context.draw(self, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let image = context.makeImage(),
-              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-            throw EditableError.unsupported
-        }
+        guard let image = context.makeImage() else { throw EditableError.unsupported }
+        let png = try image.encodedPNG()
         // Keep only the three chunk types in the v1 profile.
         var result = Data(png.prefix(8))
         var offset = 8
