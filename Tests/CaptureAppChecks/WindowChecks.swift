@@ -61,6 +61,73 @@ enum WindowChecks {
         precondition(remaining.isEmpty, "Expected all unsaved-change prompts")
     }
 
+    static func runRepositoryStyleChecks() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let docs = root.appendingPathComponent("docs")
+        try files.createDirectory(at: docs, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let config = root.appendingPathComponent(RepositoryStyle.filename)
+        let image = docs.appendingPathComponent("demo.png")
+        try files.copyItem(at: URL(fileURLWithPath: "Format/examples/styles.capture/source.png"), to: image)
+        let settings = ##"{"version":1,"step":{"color":"#6633CC","diameter":40},"arrow":{"strokeWidth":7}}"##
+        try Data(settings.utf8).write(to: config)
+        let defaults = freshToolDefaults()
+        let state = AnnotationDocumentState()
+        let controller = MainWindowController(toolDefaults: defaults, state: state)
+        controller.showWindow(nil)
+        let view = canvas(in: controller.window!)
+        precondition(controller.openDroppedFile(image))
+        controller.selectTool(NSToolbarItem(itemIdentifier: .init("step")))
+        precondition(view.selectedSizePreset == .small && defaults.object(forKey: "Capture.toolSize") == nil)
+        func click(_ offset: CGFloat) {
+            let point = view.convert(CGPoint(x: view.bounds.midX + offset, y: view.bounds.midY), to: nil)
+            view.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+                timestamp: 0, windowNumber: controller.window!.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1)!)
+        }
+        click(-35)
+        let first = state.annotations[0] as! StepAnnotation
+        precondition(first.diameter == 40 && abs(first.color.redComponent - 0.4) < 0.001)
+        view.applySelectedSize(.medium)
+        view.applySelectedColor(CapturePalette.softBlue)
+        click(35)
+        let second = state.annotations[1] as! StepAnnotation
+        precondition(second.diameter == 52 && second.color == CapturePalette.softBlue)
+        let output = docs.appendingPathComponent("portable.capture")
+        precondition(controller.writeEditable(to: output))
+        let png = state.imageData()!
+        try files.removeItem(at: config)
+        precondition(controller.openDroppedFile(output))
+        let cli = try EditableDocument.renderPNG(output)
+        precondition(cli == png && state.imageData() == png)
+        let artifacts = URL(fileURLWithPath: "artifacts/verification/repository-styles").appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: artifacts, withIntermediateDirectories: true)
+        try files.copyItem(at: output, to: artifacts.appendingPathComponent("portable.capture"))
+        try png.write(to: artifacts.appendingPathComponent("native.png"))
+        controller.close()
+
+        try Data(settings.utf8).write(to: config)
+        let local = docs.appendingPathComponent(RepositoryStyle.filename)
+        try Data(##"{"version":1,"step":{"diameter":48}}"##.utf8).write(to: local)
+        let nested = RepositoryStyle(for: image)
+        precondition(nested[.step].size == 48 && nested[.arrow].size == nil)
+        for bad in [##"{"version":2}"##, ##"{"version":1,"step":{"diameter":true}}"##,
+                    ##"{"version":1,"arrow":{"color":"#GG0000"}}"##, ##"{"version":1,"text":{"fontSize":999}}"##,
+                    ##"{"version":1,"arrow":{"typo":2}}"##, String(repeating: " ", count: 65537) + settings] {
+            try Data(bad.utf8).write(to: local)
+            let invalid = RepositoryStyle(for: image)
+            precondition(invalid.invalid && invalid[.step].size == nil)
+        }
+        try files.removeItem(at: local)
+        try files.createSymbolicLink(at: local, withDestinationURL: config)
+        precondition(RepositoryStyle(for: image).invalid)
+        try files.removeItem(at: local)
+        try files.createDirectory(at: docs.appendingPathComponent(".git"), withIntermediateDirectories: false)
+        precondition(RepositoryStyle(for: image)[.step].size == nil)
+        print("PASS: repository defaults, overrides, invalid files, Git boundary and portable rendering")
+    }
+
     static func runEditableChecks() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
@@ -193,6 +260,7 @@ enum WindowChecks {
                 runCenteredRenderingChecks()
                 runTextClickAwayChecks()
                 runTextBackgroundChecks()
+                try! runRepositoryStyleChecks()
                 try! runEditableChecks()
                 if ProcessInfo.processInfo.environment["CAPTURE_RELEASE_SCREENSHOT"] == "1" {
                     captureReleasePreview()

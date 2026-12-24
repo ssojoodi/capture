@@ -46,6 +46,17 @@ cmp "$tmp/test.png" "$tmp/copy.png"
 if [[ -f artifacts/verification/native-styles.png ]]; then
     cmp "$tmp/test.png" artifacts/verification/native-styles.png
 fi
+# Native checks save a styled document after applying local overrides.
+# Render it in another repository with conflicting defaults.
+for sample in artifacts/verification/repository-styles/*; do
+    [[ -d "$sample/portable.capture" ]] || continue
+    mkdir "$tmp/moved"
+    cp -R "$sample/portable.capture" "$tmp/moved/"
+    echo '{"version":1,"step":{"color":"#000000","diameter":80}}' > "$tmp/moved/.capture-style.json"
+    "$capture" render "$tmp/moved/portable.capture" -o "$tmp/moved/result.png"
+    cmp "$tmp/moved/result.png" "$sample/native.png"
+    rm -rf "$tmp/moved"
+done
 cp Format/invalid/future.json "$doc/document.json"
 reject validate "$doc"
 grep -q 'Unsupported Capture version' "$tmp/error"

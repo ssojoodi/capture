@@ -181,6 +181,29 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         assert (lazy_folder / 'launches').read_text() == '1', 'Concurrent calls must launch once'
         def current(doc):
             return {key: doc[key] for key in ('documentID', 'revision')}
+        styles = lazy_folder / '.capture-style.json'
+        styles.write_text(json.dumps({'version': 1, 'arrow': {'color': '#3355CC', 'strokeWidth': 8},
+                                      'step': {'diameter': 48}, 'text': {'fontSize': 24, 'backgroundColor': '#112233CC'}}))
+        styled, _ = lazy.tool('create_document', {'path': str(lazy_folder / 'input.png')})
+        styled, _ = lazy.tool('add_annotation', dict(current(styled), kind='arrow', properties={
+            'start': {'x': 50, 'y': 50}, 'end': {'x': 250, 'y': 100}, 'strokeWidth': 5}))
+        arrow = styled['annotations'][0]['properties']
+        assert arrow['color'] == '#3355CCFF' and arrow['strokeWidth'] == 5
+        styled, _ = lazy.tool('add_annotation', dict(current(styled), kind='text', properties={
+            'text': 'Review', 'bounds': {'x': 60, 'y': 100, 'width': 200, 'height': 60}}))
+        text_props = styled['annotations'][1]['properties']
+        assert text_props['fontSize'] == 24 and text_props['backgroundColor'] == '#112233CC'
+        output = lazy_folder / 'styled.capture'
+        styled, _ = lazy.tool('save_document', dict(current(styled), path=str(output)))
+        lazy.tool('close_document', current(styled))
+        styles.write_text('{"version":1,"arrow":{"strokeWidth":12}}')
+        styled, _ = lazy.tool('open_document', {'path': str(output)})
+        styled, _ = lazy.tool('update_annotation', dict(current(styled),
+            annotationID=styled['annotations'][0]['annotationID'], properties={'end': {'x': 280, 'y': 120}}))
+        assert styled['annotations'][0]['properties']['strokeWidth'] == 5
+        lazy.tool('close_document', current(styled))
+        styles.unlink()
+        print('PASS: MCP style defaults, explicit overrides and saved properties after changing styles')
         pair, _ = lazy.tool('compare_images', dict(beforePath=str(lazy_folder / 'input.png'),
                                                  afterPath=str(Path('Format/examples/steps.capture').resolve())))
         assert pair['windowless']
