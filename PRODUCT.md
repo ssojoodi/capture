@@ -2,7 +2,7 @@
 
 Capture helps developers and coding agents explain software changes visually. A developer should be able to point at a bug in seconds. An agent should be able to prepare the same explanation overnight and leave every arrow and label ready for a person to revise.
 
-## The first workflow to prove
+## A typical workflow
 
 Use Capture’s own toolbar as the example. Give an agent a screenshot and ask it to show a new user how to annotate and export an image.
 
@@ -11,7 +11,7 @@ Use Capture’s own toolbar as the example. Give an agent a screenshot and ask i
 3. The agent reopens the document, revises a label and preserves the developer’s changes.
 4. A contributor regenerates the PNG from the terminal and checks it against the native export.
 
-The milestone succeeds when this works from a clean checkout with documented commands. The source document travels with the repository. A reviewer needs only the PNG.
+The source document travels with the repository. A reviewer needs only the PNG.
 
 ## How we make product decisions
 
@@ -23,10 +23,8 @@ The milestone succeeds when this works from a clean checkout with documented com
 
 ## Where to invest
 
-First, agree on the [document format](FORMAT-DESIGN.md). Build native save and reopen, command-line rendering and windowless agent editing around the same model. Numbered markers can start independently.
-
-Then try maintaining a real documentation page across a UI change. Explore replacing source images, permanent redaction, before-and-after comparisons and shared styles as that workflow exposes needs. Measure how much work it takes to revise a screenshot and whether a second contributor can reproduce the result.
+Maintain a real documentation page across a UI change. Explore replacing source images, permanent redaction, before-and-after comparisons and shared styles as that workflow exposes needs. Measure how much work it takes to revise a screenshot and whether a second contributor can reproduce the result.
 
 ## Today
 
-The development build supports [editable documents and CLI rendering](README.md#editable-documents-and-headless-export), numbered steps and [MCP control](MCP.md) of visible and windowless sessions. See the [visual PR walkthrough](VISUAL-PR.md). Capture does not take screenshots.
+The development build supports [editable documents and CLI rendering](README.md#editable-documents-and-headless-export), numbered steps and [MCP control](MCP.md) of visible and windowless sessions. See the [open document specification](Format/README.md) and [agent review workflow](README.md#review-an-agents-annotations). Capture does not take screenshots.
