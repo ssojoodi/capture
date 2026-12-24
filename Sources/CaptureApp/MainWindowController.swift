@@ -140,7 +140,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     func agentLoad(_ image: NSImage, url: URL) { load(image: image, sourceURL: url, message: "Agent opened \(url.lastPathComponent)") }
     func agentPerform(_ method: String, arguments: [String: Any]) throws -> [String: Any] {
         guard !agentBusy else { throw AgentError("document_busy", "Finish the active text edit, drag or dialog, then inspect again.") }
+        let previousSize = state.imageSize
         let result = try agentDocument.perform(method, arguments)
+        if previousSize != state.imageSize { canvasView.zoomToFit() }
         canvasView.needsDisplay = true
         updateDocumentPresentation(); updateAttributeControls(); updateToolButtons()
         if !["inspect_document", "preview_document"].contains(method) { statusLabel.stringValue = "Agent: " + method.replacingOccurrences(of: "_", with: " ") }
@@ -552,7 +554,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     @objc func undo(_ sender: Any?) {
         canvasView.commitTextEditing()
         canvasView.cancelInteraction()
+        let previousSize = state.imageSize
         if state.undo() {
+            if previousSize != state.imageSize { canvasView.zoomToFit() }
             canvasView.needsDisplay = true
             statusLabel.stringValue = "Undo"
         } else {
@@ -563,7 +567,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     @objc func redo(_ sender: Any?) {
         canvasView.commitTextEditing()
         canvasView.cancelInteraction()
+        let previousSize = state.imageSize
         if state.redo() {
+            if previousSize != state.imageSize { canvasView.zoomToFit() }
             canvasView.needsDisplay = true
             statusLabel.stringValue = "Redo"
         } else {
@@ -579,6 +585,49 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         if panel.runModal() == .OK, let url = panel.url {
             _ = openDroppedFile(url)
         }
+    }
+
+    @objc func replaceSourceImage(_ sender: Any?) {
+        guard state.hasImage else { return }
+        canvasView.commitTextEditing()
+        let panel = NSOpenPanel()
+        panel.title = "Replace Source Image"
+        panel.prompt = "Replace"
+        panel.allowedContentTypes = [.jpeg, .png, .tiff, .bmp, .gif]
+        panel.message = "The new image will fit the current width of \(Int(state.imageSize.width)) pixels. "
+            + "Any blur applied to the old image will be lost."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try replaceSource(at: url) }
+        catch {
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t replace source image"
+            alert.informativeText = (error as? AgentError)?.message ?? error.localizedDescription
+            alert.runModal()
+        }
+    }
+
+    func replaceSource(at url: URL) throws {
+        let pixels = try LocalImage.pixels(at: url)
+        let input = CGSize(width: pixels.width, height: pixels.height)
+        let original = state.imageSize
+        if input != original {
+            let target = try state.replacementSize(for: pixels)
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Replace with a different image size?"
+            let dimensions = "\(Int(target.width)) × \(Int(target.height))"
+            let change = target == input
+                ? "The new image has the same width but a different height (\(dimensions) pixels)."
+                : "Capture will resize the \(pixels.width) × \(pixels.height) image to \(dimensions) pixels to match the current width."
+            alert.informativeText = change + " Annotations will keep their positions from the top left. Check their alignment after replacing."
+            alert.addButton(withTitle: "Replace")
+            alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        try state.replaceSourceImage(pixels, fitToWidth: true)
+        if state.imageSize != original { canvasView.zoomToFit() }
+        canvasView.needsDisplay = true
+        statusLabel.stringValue = "Replaced source with \(url.lastPathComponent)"
     }
 
     // Text editors handle paste first; the window handles image paste otherwise.
@@ -719,6 +768,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             return canvasView.canChangeSize
         }
         if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
+        if menuItem.action == #selector(replaceSourceImage(_:)) {
+            return state.hasImage && !canvasView.isAgentBusy
+        }
         if menuItem.action == #selector(shareImage(_:)) {
             return state.hasImage && shareSession == nil
         }

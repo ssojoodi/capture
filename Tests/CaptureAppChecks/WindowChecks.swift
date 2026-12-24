@@ -76,6 +76,27 @@ enum WindowChecks {
         try state.imageData()!.write(to: reference)
         precondition(controller.writeEditable(to: url))
         let id = state.annotations[0].id
+        let revision = state.revisionID
+        let different = reference.deletingLastPathComponent().appendingPathComponent("different-size.png")
+        let cg = CGContext(data: nil, width: 1200, height: 900, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        try NSBitmapImageRep(cgImage: cg.makeImage()!).representation(using: .png, properties: [:])!.write(to: different)
+        respondToAlerts([.alertSecondButtonReturn]) { try! controller.replaceSource(at: different) }
+        precondition(state.revisionID == revision && !controller.window!.isDocumentEdited)
+        respondToAlerts([.alertFirstButtonReturn]) { try! controller.replaceSource(at: different) }
+        precondition(state.imageSize == CGSize(width: 176, height: 132))
+        controller.undo(nil)
+        precondition(state.revisionID == revision)
+        let replacement = root.appendingPathComponent("replacement.png")
+        try state.imageData()!.write(to: replacement)
+        try controller.replaceSource(at: replacement)
+        precondition(controller.window!.isDocumentEdited && state.annotations.first?.id == id)
+        controller.undo(nil)
+        precondition(state.revisionID == revision && !controller.window!.isDocumentEdited)
+        controller.redo(nil)
+        controller.save(nil)
+        precondition(controller.window!.representedURL?.path == url.path && !controller.window!.isDocumentEdited)
+        precondition(controller.openDroppedFile(url))
         state.selectedAnnotationID = id
         state.deleteSelectedAnnotation()
         controller.save(nil)

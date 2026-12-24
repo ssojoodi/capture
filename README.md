@@ -169,6 +169,8 @@ See [MCP setup and tools](MCP.md) for connection instructions and examples.
 
 Choose **File → Save Editable Document…** to save a new `.capture` package. Open it in Finder, drop it on the canvas or use File → Open. Command-S updates the open package. Save As creates another package. Use Export for a flattened copy. Ordinary PNG and JPEG saves still work as before. If a document changed on disk, save a separate copy or reopen before editing again.
 
+To refresh a screenshot, choose **File → Replace Source Image…** and select the new image. If its dimensions differ, Capture shows the resulting size and asks before replacing. The image scales proportionally to the original width. Annotations keep their offsets from the top left, so check their alignment. Check the new pixels for sensitive information and reapply any blur before sharing. Command-Z restores the previous image. Save still targets the original document, so use Save Editable Document to create a separate copy.
+
 The app executable also works from a terminal without opening a window. From a source checkout, substitute `.build/DerivedData/Build/Products/Debug/Capture.app` for the installed app.
 
 ```sh

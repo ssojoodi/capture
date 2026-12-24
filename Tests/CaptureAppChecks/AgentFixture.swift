@@ -58,6 +58,10 @@ enum AgentFixture {
         cg.setFillColor(NSColor.systemBlue.cgColor); cg.fill(CGRect(x: 80, y: 100, width: 220, height: 100))
         let png = NSBitmapImageRep(cgImage: cg.makeImage()!).representation(using: .png, properties: [:])!
         try! png.write(to: folder.appendingPathComponent("input.png"))
+        cg.setFillColor(NSColor.systemOrange.cgColor)
+        cg.fill(CGRect(x: 0, y: 0, width: 640, height: 400))
+        let replacement = NSBitmapImageRep(cgImage: cg.makeImage()!).representation(using: .png, properties: [:])!
+        try! replacement.write(to: folder.appendingPathComponent("replacement.png"))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             try! Data(AgentWire.directory(for: identity).utf8).write(to: folder.appendingPathComponent("ready"))
         }

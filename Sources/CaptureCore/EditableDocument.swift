@@ -93,7 +93,7 @@ public final class EditableDocument {
 }
 
 extension EditableDocument {
-    fileprivate static func checkSize(_ size: CGSize) throws {
+    static func checkSize(_ size: CGSize) throws {
         guard size.width > 0, size.height > 0, size.width <= 16384, size.height <= 16384,
               size.width * size.height <= 32_000_000 else { throw EditableError.size }
     }

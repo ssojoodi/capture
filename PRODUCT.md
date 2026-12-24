@@ -23,8 +23,8 @@ The source document travels with the repository. A reviewer needs only the PNG.
 
 ## Where to invest
 
-Maintain a real documentation page across a UI change. Explore replacing source images, permanent redaction, before-and-after comparisons and shared styles as that workflow exposes needs. Measure how much work it takes to revise a screenshot and whether a second contributor can reproduce the result.
+Maintain a real documentation page across a UI change. Explore permanent redaction, before-and-after comparisons and shared styles as that workflow exposes needs. Measure how much work it takes to revise a screenshot and whether a second contributor can reproduce the result.
 
 ## Today
 
-The development build supports [editable documents and CLI rendering](README.md#editable-documents-and-headless-export), numbered steps and [MCP control](MCP.md) of visible and windowless sessions. See the [open document specification](Format/README.md) and [agent review workflow](README.md#review-an-agents-annotations). Capture does not take screenshots.
+The development build supports [editable documents and CLI rendering](README.md#editable-documents-and-headless-export), source replacement, numbered steps and [MCP control](MCP.md) of visible and windowless sessions. See the [open document specification](Format/README.md) and [agent review workflow](README.md#review-an-agents-annotations). Capture does not take screenshots.
