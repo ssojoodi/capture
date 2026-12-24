@@ -747,13 +747,46 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         return try PNGShareSession(data: data, filename: suggestedSaveName(format: .png), directory: directory)
     }
 
+    @objc func presentImage(_ sender: Any?) {
+        guard let window, state.hasImage, window.attachedSheet == nil, shareSession == nil else { return }
+        canvasView.commitTextEditing()
+        PresentationSheet(state: state).begin(on: window) { [weak self] action, data in
+            self?.outputPresentation(action, data: data)
+        }
+    }
+
+    func outputPresentation(_ action: PresentationSheet.Action, data: Data, pasteboard: NSPasteboard = .general) {
+        let filename = (sourceURL?.deletingPathExtension().lastPathComponent ?? "annotation") + "-presentation.png"
+        switch action {
+        case .copy:
+            pasteboard.clearContents()
+            statusLabel.stringValue = pasteboard.setData(data, forType: .png) ? "Copied presentation" : "Copy failed"
+        case .export:
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.png]
+            panel.nameFieldStringValue = filename
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            do {
+                try data.write(to: url, options: .atomic)
+                statusLabel.stringValue = "Exported \(url.lastPathComponent)"
+            } catch { presentSaveError(error.localizedDescription) }
+        case .share:
+            do {
+                showSharePicker(try PNGShareSession(data: data, filename: filename, directory: FileManager.default.temporaryDirectory))
+            } catch { presentShareError(error) }
+        }
+    }
+
+    private func showSharePicker(_ session: PNGShareSession) {
+        shareSession = session
+        session.onFailure = { [weak self] error in self?.presentShareError(error) }
+        session.present(in: canvasView)
+    }
+
     @objc func shareImage(_ sender: Any?) {
         guard state.hasImage, shareSession == nil else { return }
         do {
-            let session = try preparePNGShare()
-            shareSession = session
-            session.onFailure = { [weak self] error in self?.presentShareError(error) }
-            session.present(in: canvasView)
+            showSharePicker(try preparePNGShare())
         } catch {
             presentShareError(error)
         }
@@ -826,7 +859,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) {
             return state.hasImage && !canvasView.isAgentBusy
         }
-        if menuItem.action == #selector(shareImage(_:)) {
+        if menuItem.action == #selector(shareImage(_:)) || menuItem.action == #selector(presentImage(_:)) {
             return state.hasImage && shareSession == nil
         }
         if menuItem.action == #selector(copy(_:)) || menuItem.action == #selector(copySelectedAnnotation(_:)) {
