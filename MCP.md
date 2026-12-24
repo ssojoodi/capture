@@ -56,6 +56,8 @@ Supply an absolute unused path ending in `.capture` on first save or to create a
 | `export_image` | `documentID`, `revision`, `path` | Export PNG/JPEG; optional `overwrite` defaults to false |
 | `copy_image` | `documentID`, `revision` | Copy the flattened PNG to the system clipboard |
 
+When creating annotations, omit style properties to inherit [repository defaults](README.md#repository-annotation-styles). Explicit properties win. Updates preserve unspecified properties on the existing mark. Open an image or package inside the repository, or save a new session there before adding marks. Inspect the document for `styleWarning` if Capture ignored an invalid style file.
+
 Tool schemas returned by `tools/list` are the authoritative argument definitions. Unknown fields, missing required fields, invalid colors and nonfinite numbers are rejected.
 
 ### Geometry and appearance

@@ -173,6 +173,33 @@ To refresh a screenshot, choose **File → Replace Source Image…** and select 
 
 For a side-by-side comparison, open the first image and choose **File → Compare Before and After…**. Pick an image or `.capture` document for the right side. Capture opens a new document and aligns the images at the top without scaling. The two images form one background. The labels and annotations from both documents remain editable. Press Command-S to save the comparison.
 
+### Repository annotation styles
+
+Commit a `.capture-style.json` file at the repository root to set defaults for **new** annotations in Capture and MCP. This example matches the violet annotations in the release notes.
+
+```json
+{
+  "version": 1,
+  "arrow": { "color": "#7041D7", "strokeWidth": 9 },
+  "step": { "color": "#7041D7", "diameter": 72 },
+  "text": { "color": "#FFFFFF", "backgroundColor": "#46268F", "fontSize": 30 }
+}
+```
+
+Only `version` is required. Sizes are in image pixels. Colors use sRGB `#RRGGBB` or `#RRGGBBAA`, with alpha last.
+
+| Tool | Optional properties |
+| --- | --- |
+| `arrow`, `rectangle`, `ellipse`, `highlighter` | `color`, `strokeWidth` (1–256) |
+| `step` | `color`, `diameter` (12–512) |
+| `text` | `color`, `fontSize` (6–256), `backgroundColor` |
+
+Capture starts in the folder containing the image or package and looks upward through the nearest folder containing `.git`, or through the filesystem root outside Git. The closest file wins in full. Capture ignores an invalid file and reports a warning. Use a regular file up to 64 KiB with the keys above. Symlinks are unsupported.
+
+Explicit toolbar choices for that tool or properties in an MCP call override repository defaults. Missing properties use the editor’s usual preferences or the agent’s built-in defaults. Opening a file or saving to a new path loads defaults for that location. Paste into an untitled window and save it first to pick up repository styles. Reopen after changing the configuration.
+
+Each mark stores its own appearance. Moving a document, editing a different property or running `Capture render` leaves its saved styling intact. No style file is needed to view or render a shared document.
+
 ### Make blurs permanent
 
 Use **Blur** to mark sensitive areas. Adjust with Undo and Redo, then choose **File → Make Blurs into Permanent Redactions** before closing the document. Capture replaces those areas with opaque black pixels in the current base image and clears undo and redo history. All other annotations remain editable, including text over a redacted area.
