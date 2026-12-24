@@ -19,6 +19,42 @@ final class CaptureDocumentTests: XCTestCase {
         return url
     }
 
+    func testComparisonCopiesSharedIDsAndRoundTripsEditableLabels() throws {
+        let input = try ImageComparison.Input(packageAt: fixture("arrow"))
+        let comparison = try ImageComparison(before: input, after: input)
+        let url = try temporaryDirectory().appendingPathComponent("pair.capture")
+        try comparison.write(to: url)
+        XCTAssertThrowsError(try comparison.write(to: url))
+        let state = AnnotationDocumentState()
+        _ = try EditableDocument.open(url, in: state)
+        XCTAssertEqual(Set(state.annotations.map(\.id)).count, 4)
+        XCTAssertEqual(state.annotations.compactMap { ($0 as? TextAnnotation)?.text }, ["Before", "After"])
+        XCTAssertEqual(state.imageData(), try EditableDocument.renderPNG(url))
+        XCTAssertEqual(state.imageData(), comparison.makeState().imageData())
+    }
+
+    func testComparisonAlignsUnequalImagesAndLimitsCombinedSize() throws {
+        func input(_ width: Int, _ height: Int) throws -> ImageComparison.Input {
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(gray: 0, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            return try .init(image: XCTUnwrap(context.makeImage()))
+        }
+        let wide = try input(9000, 1)
+        XCTAssertThrowsError(try ImageComparison(before: wide, after: wide))
+        let pair = try ImageComparison(before: input(200, 100), after: input(120, 50))
+        let base = try XCTUnwrap(pair.makeState().baseCGImage)
+        let pixels = NSBitmapImageRep(cgImage: base)
+        func blackRows(_ x: Int) -> [Int] {
+            (0..<base.height).filter { pixels.colorAt(x: x, y: $0)!.redComponent < 0.1 }
+        }
+        XCTAssertEqual(blackRows(50).count, 100)
+        XCTAssertEqual(blackRows(260).count, 50)
+        XCTAssertEqual(blackRows(50).first, blackRows(260).first)
+    }
+
     func testOversizedCanvasDoesNotReplaceCurrentDocument() throws {
         let state = AnnotationDocumentState()
         _ = try EditableDocument.open(fixture("styles"), in: state)
