@@ -196,6 +196,11 @@ with tempfile.TemporaryDirectory(prefix='capture-mcp-check-') as tmp:
         def preview(session):
             _, result = lazy.tool('preview_document', {'documentID': session['documentID']})
             return base64.b64decode(result['content'][1]['data'])
+        fitted, _ = lazy.tool('replace_source_image', dict(current(saved), path=wrong, fitToWidth=True))
+        assert fitted['imageSize'] == {'width': 640, 'height': 349}
+        assert fitted['annotations'] == marked['annotations']
+        saved, _ = lazy.tool('undo', current(fitted))
+        assert saved['imageSize'] == {'width': 640, 'height': 400}
         before = preview(saved)
         replaced, _ = lazy.tool('replace_source_image', dict(current(saved), path=replacement))
         assert replaced['annotations'] == marked['annotations']

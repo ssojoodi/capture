@@ -81,20 +81,55 @@ extension AnnotationDocumentState {
             switch self {
             case .noImage: return "Open an image before replacing its source."
             case let .dimensionMismatch(expected, actual):
-                return "Choose an image exactly \(Int(expected.width)) × \(Int(expected.height)) pixels. "
-                    + "The selected image is \(Int(actual.width)) × \(Int(actual.height)) pixels."
+                return "The image is \(Int(actual.width)) × \(Int(actual.height)) pixels. "
+                    + "The current source is \(Int(expected.width)) × \(Int(expected.height)) pixels."
             }
         }
     }
 
-    /// Only pixels change. The original image coordinate system and annotation identities stay intact.
-    public func replaceSourceImage(_ pixels: CGImage) throws {
+    public func replacementSize(for pixels: CGImage) throws -> CGSize {
         guard hasImage else { throw SourceError.noImage }
-        let size = CGSize(width: pixels.width, height: pixels.height)
-        guard imageSize == size else { throw SourceError.dimensionMismatch(expected: imageSize, actual: size) }
+        let height = (CGFloat(pixels.height) * imageSize.width / CGFloat(pixels.width)).rounded()
+        let size = CGSize(width: imageSize.width, height: max(1, height))
+        try EditableDocument.checkSize(size)
+        let dy = size.height - imageSize.height
+        let canvas = annotations.reduce(CGRect(origin: .zero, size: size)) {
+            $0.union($1.renderedBounds.offsetBy(dx: 0, dy: dy))
+        }
+        try EditableDocument.checkSize(canvas.integral.size)
+        return size
+    }
+
+    public func replaceSourceImage(_ pixels: CGImage, fitToWidth: Bool = false) throws {
+        guard hasImage else { throw SourceError.noImage }
+        let input = CGSize(width: pixels.width, height: pixels.height)
+        guard input == imageSize || fitToWidth else {
+            throw SourceError.dimensionMismatch(expected: imageSize, actual: input)
+        }
+        let size = input == imageSize ? input : try replacementSize(for: pixels)
+        let replacement: CGImage
+        if size == input {
+            replacement = pixels
+        } else {
+            guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw EditableError.unsupported }
+            context.interpolationQuality = .high
+            context.draw(pixels, in: CGRect(origin: .zero, size: size))
+            guard let scaled = context.makeImage() else { throw EditableError.unsupported }
+            replacement = scaled
+        }
+
         recordUndoSnapshot()
-        baseCGImage = pixels
-        baseImage = NSImage(cgImage: pixels, size: size)
+        // AppKit measures Y from the bottom. Preserve the top-left offsets used by the file and MCP.
+        let dy = size.height - imageSize.height
+        if dy != 0 {
+            for mark in annotations { mark.moveBy(dx: 0, dy: dy) }
+            cropRect = cropRect?.offsetBy(dx: 0, dy: dy)
+        }
+        imageSize = size
+        baseCGImage = replacement
+        baseImage = NSImage(cgImage: replacement, size: size)
     }
 
     public func addAnnotation(_ annotation: Annotation, select: Bool = true) {

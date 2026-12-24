@@ -65,9 +65,12 @@ final class AgentDocument {
         switch method {
         case "replace_source_image":
             let url = try Self.fileURL(args["path"] as! String)
-            do { try state.replaceSourceImage(LocalImage.pixels(at: url)) }
-            catch let error as AnnotationDocumentState.SourceError {
-                throw AgentError("dimension_mismatch", error.localizedDescription)
+            do {
+                try state.replaceSourceImage(LocalImage.pixels(at: url), fitToWidth: args["fitToWidth"] as? Bool ?? false)
+            } catch let error as AnnotationDocumentState.SourceError {
+                throw AgentError("dimension_mismatch", error.localizedDescription + " Set fitToWidth to true to resize proportionally.")
+            } catch EditableError.size {
+                throw AgentError("limit_exceeded", EditableError.size.localizedDescription)
             }
         case "close_document" where windowless:
             return ["closed": id]

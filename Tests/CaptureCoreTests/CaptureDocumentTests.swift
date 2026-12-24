@@ -34,6 +34,38 @@ final class CaptureDocumentTests: XCTestCase {
         XCTAssertEqual(state.annotations.map(\.id), ids)
     }
 
+    func testWidthFitPreservesTopLeftCoordinatesAndUndo() throws {
+        func pixels(_ width: Int, _ height: Int) throws -> CGImage {
+            let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(NSColor.blue.cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            return try XCTUnwrap(context.makeImage())
+        }
+        let state = AnnotationDocumentState()
+        let original = CGSize(width: 640, height: 400)
+        state.load(image: NSImage(cgImage: try pixels(640, 400), size: original))
+        state.addAnnotation(StepAnnotation(center: CGPoint(x: 100, y: 340), number: 1))
+        let url = try temporaryDirectory().appendingPathComponent("fit.capture")
+        let file = try EditableDocument.create(url, from: state)
+        let marks = try CapturePackage(reading: url).document
+        for (width, height, expectedHeight) in [(1200, 900, 480), (1280, 800, 400), (640, 300, 300), (300, 200, 427)] {
+            let previousSize = state.imageSize
+            try state.replaceSourceImage(pixels(width, height), fitToWidth: true)
+            XCTAssertEqual(state.imageSize, CGSize(width: 640, height: expectedHeight))
+            XCTAssertEqual(state.baseCGImage?.height, expectedHeight)
+            try file.save(state)
+            XCTAssertEqual(try CapturePackage(reading: url).document, marks)
+            XCTAssertTrue(state.undo())
+            XCTAssertEqual(state.imageSize, previousSize)
+            XCTAssertTrue(state.redo())
+            XCTAssertEqual(state.imageSize.height, CGFloat(expectedHeight))
+        }
+        let revision = state.revisionID
+        XCTAssertThrowsError(try state.replaceSourceImage(pixels(1, 1000), fitToWidth: true))
+        XCTAssertEqual(state.revisionID, revision)
+    }
+
     func testReplaceSourcePreservesMarksAndSavesOnlyNewPixels() throws {
         let state = AnnotationDocumentState()
         let root = try temporaryDirectory()
