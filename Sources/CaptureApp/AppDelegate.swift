@@ -99,13 +99,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                     return value
                 } + sessions.values.map { $0.summary(busy: false) }]
             }
-            if method == "create_document" || method == "open_document" || method == "compare_images" {
+            if method == "create_document" || method == "open_document" || method == "compare_images" || method == "redact_region" {
                 guard sessions.count < 16 else { throw AgentError("limit_exceeded", "Close a windowless session first.") }
                 let session: AgentDocument
-                if method == "compare_images" {
+                if method == "redact_region" {
+                    let id = arguments["documentID"] as! String
+                    let controller = windowControllers.first { $0.agentDocument.id == id }
+                    guard let source = sessions[id] ?? controller?.agentDocument else {
+                        throw AgentError("document_not_found", "Inspect the source document first.")
+                    }
+                    guard controller?.agentBusy != true else { throw AgentError("document_busy", "Finish editing first.") }
+                    session = try source.redactedCopy(arguments)
+                } else if method == "compare_images" {
                     let before = try AgentDocument.fileURL(arguments["beforePath"] as! String)
                     let after = try AgentDocument.fileURL(arguments["afterPath"] as! String)
-                    session = try AgentDocument.windowless(comparison: LocalImage.compare(before, after))
+                    session = try AgentDocument.windowless(state: LocalImage.compare(before, after).makeState())
                 } else {
                     session = try AgentDocument.windowless(path: arguments["path"] as! String, package: method == "open_document")
                 }
@@ -150,9 +158,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @discardableResult
     func showDocument(comparison: ImageComparison? = nil) -> MainWindowController {
+        showDocument(state: comparison?.makeState() ?? AnnotationDocumentState(), kind: comparison == nil ? nil : .comparison)
+    }
+
+    @discardableResult
+    func showDocument(state: AnnotationDocumentState, kind: MainWindowController.CopyKind?) -> MainWindowController {
         let previousWindow = NSApp.keyWindow ?? windowControllers.last?.window
         let screen = previousWindow?.screen ?? NSScreen.main
-        let controller = MainWindowController(state: comparison?.makeState() ?? AnnotationDocumentState(), screen: screen)
+        let controller = MainWindowController(state: state, screen: screen)
         controller.onWindowClosed = { [weak self] closedController in
             self?.windowControllers.removeAll { $0 === closedController }
         }
@@ -166,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         controller.showWindow(nil)
         controller.window?.makeKeyAndOrderFront(nil)
-        if comparison != nil { controller.prepareComparison() }
+        if let kind { controller.prepareCopy(kind) }
         return controller
     }
 

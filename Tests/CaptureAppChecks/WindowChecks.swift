@@ -74,6 +74,25 @@ enum WindowChecks {
         let reference = URL(fileURLWithPath: "artifacts/verification/native-styles.png")
         try FileManager.default.createDirectory(at: reference.deletingLastPathComponent(), withIntermediateDirectories: true)
         try state.imageData()!.write(to: reference)
+        let originalRevision = state.revisionID
+        controller.startRedaction(nil)
+        let redactionView = canvas(in: controller.window!)
+        let start = redactionView.convert(NSPoint(x: redactionView.bounds.midX - 24, y: redactionView.bounds.midY - 12), to: nil)
+        redactionView.mouseDown(with: NSEvent.mouseEvent(with: .leftMouseDown, location: start, modifierFlags: [],
+            timestamp: 0, windowNumber: controller.window!.windowNumber, context: nil, eventNumber: 0,
+            clickCount: 1, pressure: 1)!)
+        finishTextDrag(redactionView, from: start, size: CGSize(width: 48, height: 24))
+        let redacted = NSApp.windows.first { $0.title == "Redacted" }!.windowController as! MainWindowController
+        let sanitized = redacted.agentDocument.state
+        precondition(redacted.window!.isDocumentEdited && redacted.window!.representedURL == nil)
+        precondition(!sanitized.canUndo && sanitized.annotations.isEmpty && state.revisionID == originalRevision)
+        let safeURL = root.appendingPathComponent("safe.capture")
+        precondition(redacted.writeEditable(to: safeURL))
+        let safePNG = try EditableDocument.renderPNG(safeURL)
+        precondition(safePNG == sanitized.imageData() && safePNG != state.imageData())
+        try safePNG.write(to: reference.deletingLastPathComponent().appendingPathComponent("native-redacted.png"))
+        redacted.close()
+        print("PASS: native redaction drag creates an independent flattened copy")
         let pair = try controller.comparison(with: URL(fileURLWithPath: "Format/examples/steps.capture"))
         let result = (NSApp.delegate as! AppDelegate).showDocument(comparison: pair)
         precondition(result.window!.isDocumentEdited)

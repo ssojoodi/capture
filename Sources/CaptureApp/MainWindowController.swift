@@ -15,7 +15,13 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private var keyMonitor: Any?
     private var sourceURL: URL?
     private var editable: EditableDocument?
-    private var isNewComparison = false
+    enum CopyKind: String {
+        case comparison = "Before and After"
+        case redacted = "Redacted"
+
+        var filename: String { self == .comparison ? "comparison" : "redacted" }
+    }
+    private var newCopy: CopyKind?
     private static let packageType = UTType(exportedAs: "com.sojoodi.capture.document", conformingTo: .package)
     private var sourceFormat: RasterImageFormat?
     private var savedRevisionID: UUID?
@@ -126,6 +132,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         canvasView.textEditingDidChange = { [weak self] in
             self?.updateShortcutHints(NSEvent.modifierFlags)
         }
+        canvasView.redactionHandler = { [weak self] rect in self?.createRedactedCopy(rect) }
         canvasView.statusHandler = { [weak self] text in self?.statusLabel.stringValue = text }
         canvasView.droppedFileHandler = { [weak self] url in self?.openDroppedFile(url) ?? false }
         canvasView.droppedImageHandler = { [weak self] image in self?.replaceWithImage(image, sourceURL: nil, message: "Dropped image") ?? false }
@@ -514,7 +521,9 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func activateTool(_ tool: Tool) {
         state.selectedTool = tool
         canvasView.toolDidChange()
-        statusLabel.stringValue = "Tool: \(tool.rawValue)"
+        statusLabel.stringValue = tool == .redact
+            ? "Drag to black out an area in a flattened copy. The original stays unchanged."
+            : "Tool: \(tool.rawValue)"
     }
 
     @objc func zoomIn(_ sender: Any?) {
@@ -612,10 +621,29 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         try ImageComparison(before: .init(state: state), after: LocalImage.comparisonInput(url))
     }
 
-    func prepareComparison() {
-        isNewComparison = true
+    @objc func startRedaction(_ sender: Any?) {
+        guard state.hasImage else { return }
+        activateTool(.redact)
+    }
+
+    private func createRedactedCopy(_ rect: CGRect) {
+        guard let delegate = NSApp.delegate as? AppDelegate else { return }
+        activateTool(.select)
+        do {
+            let copy = try ImageRenderer.redactedCopy(of: state, covering: rect)
+            delegate.showDocument(state: copy, kind: .redacted)
+            statusLabel.stringValue = "Original still contains sensitive content. Share only the reviewed copy."
+        } catch {
+            statusLabel.stringValue = "Couldn’t create a redacted copy. Original unchanged."
+        }
+    }
+
+    func prepareCopy(_ kind: CopyKind) {
+        newCopy = kind
         canvasView.zoomToFit()
-        statusLabel.stringValue = "Double-click a label to edit it. Save to keep the comparison editable."
+        statusLabel.stringValue = kind == .redacted
+            ? "Review this flattened copy before sharing. The original still contains the hidden area."
+            : "Double-click a label to edit it. Save to keep the comparison editable."
         updateDocumentPresentation()
     }
 
@@ -800,7 +828,8 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             return canvasView.canChangeSize
         }
         if menuItem.action == #selector(saveEditable(_:)) { return state.hasImage }
-        if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) {
+        if menuItem.action == #selector(replaceSourceImage(_:)) || menuItem.action == #selector(compareImages(_:)) ||
+            menuItem.action == #selector(startRedaction(_:)) {
             return state.hasImage && !canvasView.isAgentBusy
         }
         if menuItem.action == #selector(shareImage(_:)) {
@@ -888,7 +917,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
         guard state.hasImage else { return false }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [Self.packageType]
-        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? (isNewComparison ? "comparison" : "annotation")) + ".capture"
+        panel.nameFieldStringValue = (sourceURL?.deletingPathExtension().lastPathComponent ?? newCopy?.filename ?? "annotation") + ".capture"
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         return writeEditable(to: url)
     }
@@ -900,7 +929,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
             } else {
                 editable = try EditableDocument.create(url, from: state)
             }
-            isNewComparison = false
+            newCopy = nil
             sourceURL = url
             sourceFormat = nil
             savedRevisionID = state.revisionID
@@ -943,7 +972,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func finishLoading(_ message: String) {
-        isNewComparison = false
+        newCopy = nil
         savedRevisionID = state.revisionID
         canvasView.toolDidChange()
         canvasView.zoomToFit()
@@ -970,7 +999,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     }
 
     private func saveAsCurrentImage() -> Bool {
-        if editable != nil || isNewComparison { return saveEditableAs() }
+        if editable != nil || newCopy != nil { return saveEditableAs() }
         canvasView.commitTextEditing()
         guard state.hasImage else {
             statusLabel.stringValue = "Nothing to save"
@@ -1052,7 +1081,7 @@ final class MainWindowController: NSWindowController, NSToolbarDelegate, NSWindo
     private func updateDocumentPresentation() {
         guard let window else { return }
         window.representedURL = sourceURL
-        window.title = sourceURL?.lastPathComponent ?? (isNewComparison ? "Before and After" : AppMenu.appName)
+        window.title = sourceURL?.lastPathComponent ?? newCopy?.rawValue ?? AppMenu.appName
         window.isDocumentEdited = hasUnsavedChanges
     }
 

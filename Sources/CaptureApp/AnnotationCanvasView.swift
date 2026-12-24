@@ -15,7 +15,7 @@ final class AnnotationCanvasView: NSView {
         case idle
         case panning(lastPoint: CGPoint)
         case creatingAnnotation(start: CGPoint, annotation: Annotation)
-        case creatingCrop(start: CGPoint, rect: CGRect)
+        case selectingRegion(start: CGPoint, rect: CGRect)
         case moving(annotation: Annotation, lastPoint: CGPoint, didRecordUndo: Bool)
         case resizing(annotation: Annotation, handle: SelectionHandle, didRecordUndo: Bool)
     }
@@ -54,6 +54,7 @@ final class AnnotationCanvasView: NSView {
         if case .idle = interaction { return false }
         return true
     }
+    var redactionHandler: ((CGRect) -> Void)?
     var statusHandler: ((String) -> Void)?
     var toolSelectionHandler: ((Tool) -> Void)?
     var droppedFileHandler: ((URL) -> Bool)?
@@ -161,7 +162,7 @@ final class AnnotationCanvasView: NSView {
             else { cursor = isSpacePanEnabled ? .openHand : .arrow }
         case .text:
             cursor = .iBeam
-        case .step, .arrow, .blur, .crop, .rectangle, .ellipse, .highlighter:
+        case .step, .arrow, .blur, .redact, .crop, .rectangle, .ellipse, .highlighter:
             cursor = .crosshair
         }
         addCursorRect(bounds, cursor: cursor)
@@ -258,13 +259,13 @@ final class AnnotationCanvasView: NSView {
         }
 
         let visibleCrop: CGRect?
-        if case let .creatingCrop(_, rect) = interaction {
+        if case let .selectingRegion(_, rect) = interaction {
             visibleCrop = rect
         } else {
             visibleCrop = state.cropRect
         }
         if let crop = visibleCrop {
-            drawCrop(crop, in: context)
+            drawRegion(crop, in: context)
         }
         context.restoreGState()
     }
@@ -397,9 +398,13 @@ final class AnnotationCanvasView: NSView {
         context.restoreGState()
     }
 
-    private func drawCrop(_ rect: CGRect, in context: CGContext) {
+    private func drawRegion(_ rect: CGRect, in context: CGContext) {
         let crop = rect.normalized
         context.saveGState()
+        if state.selectedTool == .redact {
+            context.setFillColor(gray: 0, alpha: 1)
+            context.fill(crop.integral)
+        }
         context.setStrokeColor(NSColor.systemYellow.cgColor)
         context.setLineWidth(3 / max(zoom, 0.01))
         context.setLineDash(phase: 0, lengths: [10 / max(zoom, 0.01), 5 / max(zoom, 0.01)])
@@ -451,7 +456,7 @@ final class AnnotationCanvasView: NSView {
             return
         }
 
-        let point = rawPoint.clamped(to: state.selectedTool == .crop ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize))
+        let point = rawPoint.clamped(to: [Tool.crop, .redact].contains(state.selectedTool) ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize))
         switch state.selectedTool {
         case .step:
             guard let number = state.nextStepNumber else { statusHandler?("All step numbers are in use"); return }
@@ -477,8 +482,8 @@ final class AnnotationCanvasView: NSView {
             interaction = .creatingAnnotation(start: rawPoint, annotation: RectangleAnnotation(bounds: CGRect(origin: rawPoint, size: .zero), strokeColor: currentColor, strokeWidth: drawingSize.lineThickness))
         case .ellipse:
             interaction = .creatingAnnotation(start: rawPoint, annotation: EllipseAnnotation(bounds: CGRect(origin: rawPoint, size: .zero), strokeColor: currentColor, strokeWidth: drawingSize.lineThickness))
-        case .crop:
-            interaction = .creatingCrop(start: point, rect: CGRect(origin: point, size: .zero))
+        case .crop, .redact:
+            interaction = .selectingRegion(start: point, rect: CGRect(origin: point, size: .zero))
         case .select:
             break
         }
@@ -580,7 +585,7 @@ final class AnnotationCanvasView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard state.hasImage else { return }
         let rawPoint = imagePoint(for: event.locationInWindow)
-        let point = rawPoint.clamped(to: state.selectedTool == .crop ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize))
+        let point = rawPoint.clamped(to: [Tool.crop, .redact].contains(state.selectedTool) ? state.canvasBounds : CGRect(origin: .zero, size: state.imageSize))
 
         switch interaction {
         case .idle:
@@ -615,9 +620,9 @@ final class AnnotationCanvasView: NSView {
             } else {
                 annotation.bounds = rect
             }
-        case let .creatingCrop(start, _):
+        case let .selectingRegion(start, _):
             let rect = CGRect(x: start.x, y: start.y, width: point.x - start.x, height: point.y - start.y).normalized
-            interaction = .creatingCrop(start: start, rect: rect)
+            interaction = .selectingRegion(start: start, rect: rect)
         }
         needsDisplay = true
     }
@@ -670,7 +675,13 @@ final class AnnotationCanvasView: NSView {
             return
         }
 
-        if case let .creatingCrop(_, crop) = interaction, crop.width > 4, crop.height > 4 {
+        if case let .selectingRegion(start, _) = interaction, state.selectedTool == .redact {
+            let end = imagePoint(for: event.locationInWindow).clamped(to: state.canvasBounds)
+            let rect = CGRect(x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y).normalized
+            if !rect.isEmpty { redactionHandler?(rect) }
+            return
+        }
+        if case let .selectingRegion(_, crop) = interaction, crop.width > 4, crop.height > 4 {
             state.applyCrop(crop)
             centerImage()
             statusHandler?("Cropped image")
@@ -789,7 +800,7 @@ final class AnnotationCanvasView: NSView {
     }
 
     var canChangeSize: Bool {
-        state.selectedTool != .blur && state.selectedTool != .crop
+        state.selectedTool != .blur && state.selectedTool != .crop && state.selectedTool != .redact
             && !(state.annotation(with: state.selectedAnnotationID) is BlurAnnotation)
     }
 
